@@ -80,7 +80,6 @@ static Move * ddSiftingUp (DdManager *table, int y, int xLow);
 static Move * ddSiftingDown (DdManager *table, int x, int xHigh);
 static int ddSiftingBackward (DdManager *table, int size, Move *moves);
 static int ddReorderPreprocess (DdManager *table);
-static int ddReorderPreprocessMinMax (DdManager *table, int min, int max);
 static int ddReorderPostprocess (DdManager *table);
 static int ddShuffle (DdManager *table, int *permutation);
 static int ddMyShuffle (DdManager *table, int *permutation);
@@ -2102,39 +2101,6 @@ ddReorderPreprocess(
 
 } /* end of ddReorderPreprocess */
 
-static int
-ddReorderPreprocessMinMax(
-                    DdManager * table,
-                    int min, int max)
-{
-    int i;
-    int res;
-    
-    /* Clear the cache. */
-    cuddCacheFlush(table);
-    cuddLocalCacheClearAll(table);
-    
-    /* Eliminate dead nodes. Do not scan the cache again. */
-    cuddGarbageCollect(table,0);
-    
-    /* Initialize number of isolated projection functions. */
-    table->isolated = 0;
-    for (i = 0; i < table->size; i++) {
-        if (table->vars[i]->ref == 1) table->isolated++;
-    }
-    
-    
-    /* Initialize the interaction matrix. */
-    //fprintf(stderr, "Before interaction matrix\n");
-    //res = cuddInitInteract(table);
-    res = cuddInitInteractMinMax(table, min, max);
-    //fprintf(stderr, "After interaction matrix\n");
-    
-    if (res == 0) return(0);
-    //}
-    return(1);
-    
-} /* end of ddReorderPreprocess */
 /**
   @brief Cleans up at the end of reordering.
 

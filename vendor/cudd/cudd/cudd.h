@@ -983,7 +983,6 @@ extern int cuddDestroySubtables(DdManager * unique, int  n);
 extern DdNode *    cuddBddOnlyOne(DdManager * manager, DdNode **vector, int vl);
 extern DdNode *    cuddBddMutuallyExclusive(DdManager * manager, DdNode **vector, int vl);
 // DFA 24/06/2019 related variables functionality
-extern void Cudd_relateVars(DdManager* unique, int* varSet, int len);
 // END DFA
 #ifdef __cplusplus
 } /* end of extern "C" */

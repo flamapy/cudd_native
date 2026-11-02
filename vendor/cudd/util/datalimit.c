@@ -44,6 +44,7 @@
 #include "config.h"
 
 #include <stdio.h>
+#include <stdint.h>
 #if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
 #elif defined(__linux__) 
@@ -59,7 +60,7 @@
  */
 #ifndef RLIMIT_DATA_DEFAULT
 //#define RLIMIT_DATA_DEFAULT 268435456	/* assume 256MB by default */
-#define RLIMIT_DATA_DEFAULT 17179869184 /* Fuck that, 16GB */
+#define RLIMIT_DATA_DEFAULT 17179869184ULL /* 16GB */
 #endif
 
 /**
@@ -79,6 +80,16 @@ EXTERN size_t getSoftDataLimit(void);
 /**
  * @brief Gets the soft datasize limit.
  */
+/* The memory size, clamped to what the address space can hold: at most 2 GiB on 32-bit
+ * targets such as wasm32, where size_t cannot even represent the default above. */
+static size_t
+clampToAddressSpace(unsigned long long bytes)
+{
+    unsigned long long cap = sizeof(size_t) < 8 ? (2ULL << 30)
+                                                : (unsigned long long) SIZE_MAX;
+    return (size_t) (bytes > cap ? cap : bytes);
+}
+
 size_t
 getSoftDataLimit(void)
 {
@@ -86,28 +97,28 @@ getSoftDataLimit(void)
     MEMORYSTATUSEX statex;
     statex.dwLength = sizeof(statex);
     if (GlobalMemoryStatusEx(&statex)) {
-        return statex.ullTotalPhys;
+        return clampToAddressSpace(statex.ullTotalPhys);
     } else {
-       return RLIMIT_DATA_DEFAULT;
+       return clampToAddressSpace(RLIMIT_DATA_DEFAULT);
     }
 #elif defined(__linux__)
     struct sysinfo info;
     if (sysinfo(&info) == 0) {
-        return (size_t) info.totalram * info.mem_unit;
+        return clampToAddressSpace((unsigned long long) info.totalram * info.mem_unit);
     } else {
-       return RLIMIT_DATA_DEFAULT;
+       return clampToAddressSpace(RLIMIT_DATA_DEFAULT);
     }
 #elif defined(__APPLE__)
     int mib[2] = {CTL_HW, HW_MEMSIZE};
     int64_t ram;
     size_t len = sizeof(ram);
     if (sysctl(mib, 2, &ram, &len, NULL, 0) == 0) {
-        return ram;
+        return clampToAddressSpace((unsigned long long) ram);
     } else {  
-      return RLIMIT_DATA_DEFAULT;
+      return clampToAddressSpace(RLIMIT_DATA_DEFAULT);
     }
 #else
-    return RLIMIT_DATA_DEFAULT;
+    return clampToAddressSpace(RLIMIT_DATA_DEFAULT);
 #endif
 
 } /* end of getSoftDataLimit */

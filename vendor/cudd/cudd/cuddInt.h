@@ -1122,7 +1122,6 @@ extern void cuddZddFreeUniv(DdManager *zdd);
 extern void cuddSetInteract(DdManager *table, int x, int y);
 extern int cuddTestInteract(DdManager *table, int x, int y);
 extern int cuddInitInteract(DdManager *table);
-extern int cuddInitInteractMinMax(DdManager *table, int min, int max);
 extern int Cudd_AllocInteractionMatrix(DdManager* table);
 extern int Cudd_DeleteInteractionMatrix(DdManager* table);
 extern DdLocalCache * cuddLocalCacheInit(DdManager *manager, unsigned int keySize, unsigned int cacheSize, unsigned int maxCacheSize);
@@ -1245,7 +1244,6 @@ extern int cuddZddSymmCheck(DdManager *table, int x, int y);
 extern int cuddZddSymmSifting(DdManager *table, int lower, int upper);
 extern int cuddZddSymmSiftingConv(DdManager *table, int lower, int upper);
 extern int cuddZddP(DdManager *zdd, DdNode *f);
-extern void cuddrelateMinMax(DdManager* unique, int var, int* min, int* max);
 #ifdef __cplusplus
 } /* end of extern "C" */
 #endif
