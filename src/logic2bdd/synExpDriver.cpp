@@ -2,6 +2,7 @@
 /** \file synExpdriver.cc Implementation of the kconf::synExpDriver class. */
 
 #include <fstream>
+#include "l2bError.hpp"
 #include <sstream>
 
 #include "synExpDriver.hpp"
@@ -30,7 +31,7 @@ namespace kconf {
         
         parser.set_debug_level(trace_parsing);
         if (parser.parse() != 0) {
-            exit(-1);
+            L2B_FAIL();
         };
         return 0;
     }
@@ -42,7 +43,7 @@ namespace kconf {
         
         if (!in.good()) {
             std::cout << "Could not open file: " << filename << std::endl;
-            exit(-1);
+            L2B_FAIL();
         }
         
         
@@ -54,7 +55,7 @@ namespace kconf {
         
         parser.set_debug_level(trace_parsing);
         if (parser.parse() != 0) {
-            exit(-1);
+            L2B_FAIL();
         };
         return 0;
     }

@@ -9,6 +9,7 @@
 
 
 #include "cuddAdapter.hpp"
+#include "l2bError.hpp"
 #include "cuddInt.h"
 //#include "cuddAlgo.hpp"
 
@@ -413,12 +414,12 @@ void    cuddAdapter::shuffle(const std::vector<std::string>& extOrder) {
         std::cerr   << "Not enough variables for shuffling: cont "
                     << cont << " numVars " << numVars << " check size "
                     << check.size() <<  std::endl;
-        exit(-1);
+        L2B_FAIL();
     }
     for(int a = 0; a < numVars; a++)
         if (check.find(a) == check.end()) {
             std::cerr << a << " not found in check set" << std::endl;
-            exit(-1);
+            L2B_FAIL();
         }
     //    std::cerr << std::endl << "Calling shuffle... ";
     //    for(int x : intOrder)
@@ -451,12 +452,12 @@ void    cuddAdapter::shuffle(const std::vector<int>& extOrder) {
         std::cerr   << "Not enough variables for shuffling: cont "
                     << cont << " numVars " << numVars << " check size "
                     << check.size() <<  std::endl;
-        exit(-1);
+        L2B_FAIL();
     }
     for(int a = 0; a < numVars; a++)
         if (check.find(a) == check.end()) {
             std::cerr << a << " not found in check set" << std::endl;
-            exit(-1);
+            L2B_FAIL();
         }
 
     mgr.SetTree(Mtr_InitGroupTree(mgr.ReadInvPerm(0),
@@ -674,7 +675,7 @@ void cuddAdapter::checkOrder() {
             std::cerr << i << " "; std::cerr << std::endl;
         err = true;
     }
-    if (err) std::logic_error("unrecoverable error");
+    if (err) throw std::logic_error("unrecoverable error in checkOrder");
 }
 void cuddAdapter::syncOrder() {
     unsigned int nn = nodecount();

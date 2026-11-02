@@ -2,6 +2,7 @@
 /** \file Tansform.cc Implementation of the kconf::Tansform class. */
 
 #include <fstream>
+#include "l2bError.hpp"
 #include <sstream>
 
 #include "Transform.hpp"
@@ -16,7 +17,7 @@ void    Transform::readVars(std::string varFile) {
     if (!vf.good()) {
         //throw std::invalid_argument("Couldn't open file "+varFile);
         std::cout << "Couldn't open file " << varFile << std::endl;
-        exit(-1);
+        L2B_FAIL();
     }
     std::string temp;
     while (vf >> temp)
@@ -45,11 +46,11 @@ void Transform::checkErrors() {
             std::cout << "Type 1 error x " << x
             << " pos2var[" << x << "] " << pos2var[x]
             << " var2pos[" << pos2var[x] << "] " << var2pos[pos2var[x]] << std::endl;
-            exit(-1);
+            L2B_FAIL();
         }
         if (pos2var[var2pos[x]] != x) {
             std::cout << "Type 2 error x " << x << std::endl;
-            exit(-1);
+            L2B_FAIL();
         }
     }
     int min = std::numeric_limits<int>::max();
@@ -73,7 +74,7 @@ void Transform::checkErrors() {
     }
     if (min != 0 || max != variables.size()-1) {
         std::cout << "2 Error in treatVarSAndConstraints. min is " << min << " and max is " << max << std::endl;
-        exit(-1);
+        L2B_FAIL();
     }
     
 }
@@ -183,7 +184,7 @@ constraintSorter* Transform::newCnstOrder(const std::string& s,
             sorter = new nullSorter(adapter, expList);
         else if (s != "none") {
             std::cout << "Unknown constraint sorter " << s << std::endl;
-            exit(-1);
+            L2B_FAIL();
         }
     return sorter;
 }

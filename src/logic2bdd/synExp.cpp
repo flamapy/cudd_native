@@ -7,6 +7,7 @@
 //
 
 #include "synExp.hpp"
+#include "l2bError.hpp"
 
 void print(const std::string& name, const sstring& set) {
     std::cerr << "sstring " << name << ": ";
@@ -125,7 +126,7 @@ std::string                     synExp::getSymbol()         const {
     throw std::logic_error("Error accessing getSymbol in wrong object.\n");
     int *p = NULL;
     std::cerr << *p << std::endl;
-    exit(-1);
+    L2B_FAIL();
     return "";
 }
 std::string                 synExp::getComment()       const {
@@ -160,7 +161,7 @@ const SetSynOp&          synExp::giveOps()           const   {
          std::cerr << "Error accesing giveOps in wrong object: " << this << std::endl;
          int *p = NULL;
          std::cerr << *p << std::endl;
-         exit(-1);
+         L2B_FAIL();
      }
 bool    synExp::isCompound() const        { return false; }
 bool    synExp::isOr()       const        { return false; }
@@ -541,7 +542,7 @@ void synCompound::print(std::ostream& os) const {
     std::string stFirst, stSecond, stThird;
     if (Ce1 == NULL || Ce2 == NULL || Ce3 == NULL) {
         std::cerr << "Null pointer in SynCompound::print" << std::endl;
-        exit(-1);
+        L2B_FAIL();
     }
     if (Ce1 &&  (Ce1->opPriority() < opPriority() ||
         (Ce1->get_type() == synExp_Compound && Ce1->get_op() == Cop)))  {
@@ -1761,7 +1762,7 @@ vint synSymbol::toDimacs(String2Int& theMap) {
     }
     catch (std::out_of_range e) {
         std::cerr << "Key " << getSymbol() << " not found in map" << std::endl;
-        exit(-1);
+        L2B_FAIL();
     }
     return res;
 }

@@ -1,4 +1,5 @@
 #include "simplify.hpp"
+#include "l2bError.hpp"
 
 
 std::map<std::string, std::set<int>>      reverseIndex;
@@ -31,7 +32,7 @@ int simplifySymbol(const std::string& sn, synExp* value) {
 #ifdef _DEBUG_
             std::cout << "Var " << std::setw(70) << sn << " is true and false " << std::endl;
 #endif
-            exit(-1);
+            L2B_FAIL();
         }
     }
     return numchanges;

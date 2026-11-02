@@ -10,6 +10,7 @@
 #define compSorter_hpp
 
 #include <stdio.h>
+#include "l2bError.hpp"
 #include <vector>
 #include <map>
 #include <set>
@@ -120,7 +121,7 @@ public:
             theComps.insert(adapter->getComponent(x));
         if (theComps.size() == 0) {
             std::cerr << "Expression " << s << " has zero components" << std::endl;
-            exit(-1);
+            L2B_FAIL();
         }
         difComps[s] = 0;
         //std::cerr << "Components: ";
@@ -130,7 +131,7 @@ public:
             int t =  adapter->getCompSize(x);
             if (t == 0) {
                 std::cerr << "Component of " << x << " has zero size" << std::endl;
-                exit(-1);
+                L2B_FAIL();
             }
             total += t;
             score -= t*t;
@@ -139,7 +140,7 @@ public:
         score += total*total;
         if (total == 0) {
             std::cerr << "Expression " << s << " has zero score" << std::endl;
-            exit(-1);
+            L2B_FAIL();
         }
         scoreComps[s] =  score;
     }

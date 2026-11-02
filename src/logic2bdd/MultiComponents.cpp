@@ -7,6 +7,7 @@
 //
 
 #include "MultiComponents.hpp"
+#include "l2bError.hpp"
 
 MultiComponents::MultiComponents() {
     maxLength          = 1;
@@ -506,7 +507,7 @@ void MultiComponents::check() {
         std::cerr << "Error. parent size " << parent.size() << " only " << s.size()
             << " different values " << std::endl;
         
-        exit(-1);
+        L2B_FAIL();
     }
     int lastcomponent = -1, remaining = 0;
     for(int a = 0; a < parent.size(); a++) {
@@ -517,14 +518,14 @@ void MultiComponents::check() {
                 if (a > 5) x = a - 5;
                 showInfo(x);
                 std::cerr << "Error processing pos " << a << " remaining " << remaining << std::endl;
-                exit(-1);
+                L2B_FAIL();
             }
             if (a != start[find(pos2var[a])]) {
                 int x = 0;
                 if (a > 5) x = a - 5;
                 showInfo(x);
                 std::cerr << "Error processing pos " << a << " start is " << start[find(pos2var[a])] << std::endl;
-                exit(-1);
+                L2B_FAIL();
             }
             remaining = length[find(pos2var[a])] - 1;
         }
