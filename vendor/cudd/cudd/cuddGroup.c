@@ -83,11 +83,14 @@ typedef int (*DD_CHKFP)(DdManager *, int, int);
 /* Static function prototypes                                                */
 /*---------------------------------------------------------------------------*/
 
+static int ddTreeSiftingAuxMinMax (DdManager *table, MtrNode *treenode, Cudd_ReorderingType method);
 static int ddTreeSiftingAux (DdManager *table, MtrNode *treenode, Cudd_ReorderingType method);
 #ifdef DD_STATS
 static int ddCountInternalMtrNodes (DdManager *table, MtrNode *treenode);
 #endif
+static int ddReorderChildrenMinMax (DdManager *table, MtrNode *treenode, Cudd_ReorderingType method);
 static int ddReorderChildren (DdManager *table, MtrNode *treenode, Cudd_ReorderingType method);
+
 static void ddFindNodeHiLo (DdManager *table, MtrNode *treenode, int *lower, int *upper);
 static int ddUniqueCompareGroup (void const *ptrX, void const *ptrY);
 static int ddGroupSifting (DdManager *table, int lower, int upper, DD_CHKFP checkFunction, int lazyFlag);
@@ -182,6 +185,55 @@ Cudd_MakeTreeNode(
 
 } /* end of Cudd_MakeTreeNode */
 
+MtrNode *
+Cudd_MakeTreeNodeFix(
+                     DdManager * dd /**< manager */,
+                     unsigned int  low /**< index of the first group variable */,
+                     unsigned int  size /**< number of variables in the group */,
+                     unsigned int  type /**< MTR_DEFAULT or MTR_FIXED */)
+{
+    MtrNode *group;
+    MtrNode *tree;
+    unsigned int level;
+    
+    /* If the variable does not exist yet, the position is assumed to be
+     ** the same as the index. Therefore, applications that rely on
+     ** Cudd_bddNewVarAtLevel or Cudd_addNewVarAtLevel to create new
+     ** variables have to create the variables before they group them.
+     */
+    level = (low < (unsigned int) dd->size) ? (unsigned int) dd->perm[low] : low;
+    
+    if (level + size - 1> (int) MTR_MAXHIGH)
+        return(NULL);
+    
+    /* If the tree does not exist yet, create it. */
+    tree = dd->tree;
+    if (tree == NULL) {
+        dd->tree = tree = Mtr_InitGroupTree(0, dd->size);
+        if (tree == NULL)
+            return(NULL);
+        tree->index = dd->size == 0 ? 0 : dd->invperm[0];
+    }
+    
+    /* Extend the upper bound of the tree if necessary. This allows the
+     ** application to create groups even before the variables are created.
+     */
+    //tree->size = ddMax(tree->size, ddMax(level + size, (unsigned) dd->size));
+    
+    /* Create the group. */
+    group = Mtr_MakeGroup(tree, level, size, type);
+    if (group == NULL)
+        return(NULL);
+    
+    /* Initialize the index field to the index of the variable currently
+     ** in position low. This field will be updated by the reordering
+     ** procedure to provide a handle to the group once it has been moved.
+     */
+    group->index = (MtrHalfWord) low;
+    
+    return(group);
+    
+} /* end of Cudd_MakeTreeNodeFix */
 
 /*---------------------------------------------------------------------------*/
 /* Definition of internal functions                                          */
@@ -201,8 +253,126 @@ Cudd_MakeTreeNode(
   @sideeffect None
 
 */
+
 int
 cuddTreeSifting(
+  DdManager * table /**< %DD table */,
+  Cudd_ReorderingType method /**< reordering method for the groups of leaves */)
+{
+    int i;
+    int nvars;
+    int result;
+    int tempTree;
+
+    /* If no tree is provided we create a temporary one in which all
+    ** variables are in a single group. After reordering this tree is
+    ** destroyed.
+    */
+    tempTree = table->tree == NULL;
+    if (tempTree) {
+    table->tree = Mtr_InitGroupTree(0,table->size);
+    table->tree->index = table->invperm[0];
+    }
+    nvars = table->size;
+
+#ifdef DD_DEBUG
+    if (table->enableExtraDebug > 0 && !tempTree)
+        (void) fprintf(table->out,"cuddTreeSifting:");
+    Mtr_PrintGroups(table->tree,table->enableExtraDebug <= 0);
+#endif
+
+#ifdef DD_STATS
+    table->extsymmcalls = 0;
+    table->extsymm = 0;
+    table->secdiffcalls = 0;
+    table->secdiff = 0;
+    table->secdiffmisfire = 0;
+
+    (void) fprintf(table->out,"\n");
+    if (!tempTree)
+    (void) fprintf(table->out,"#:IM_NODES  %8d: group tree nodes\n",
+               ddCountInternalMtrNodes(table,table->tree));
+#endif
+
+    /* Initialize the group of each subtable to itself. Initially
+    ** there are no groups. Groups are created according to the tree
+    ** structure in postorder fashion.
+    */
+    for (i = 0; i < nvars; i++)
+    table->subtables[i].next = i;
+
+
+    /* Reorder. */
+    result = ddTreeSiftingAux(table, table->tree, method);
+
+#ifdef DD_STATS        /* print stats */
+    if (!tempTree && method == CUDD_REORDER_GROUP_SIFT &&
+    (table->groupcheck == CUDD_GROUP_CHECK7 ||
+     table->groupcheck == CUDD_GROUP_CHECK5)) {
+    (void) fprintf(table->out,"\nextsymmcalls = %d\n",table->extsymmcalls);
+    (void) fprintf(table->out,"extsymm = %d",table->extsymm);
+    }
+    if (!tempTree && method == CUDD_REORDER_GROUP_SIFT &&
+    table->groupcheck == CUDD_GROUP_CHECK7) {
+    (void) fprintf(table->out,"\nsecdiffcalls = %d\n",table->secdiffcalls);
+    (void) fprintf(table->out,"secdiff = %d\n",table->secdiff);
+    (void) fprintf(table->out,"secdiffmisfire = %d",table->secdiffmisfire);
+    }
+#endif
+
+    if (tempTree)
+    Cudd_FreeTree(table);
+    else
+      Mtr_ReorderGroups(table->tree, table->perm);
+
+    return(result);
+
+} /* end of cuddTreeSifting */
+
+static int
+ddTreeSiftingAux(
+  DdManager * table,
+  MtrNode * treenode,
+  Cudd_ReorderingType method)
+{
+    MtrNode  *auxnode;
+    int res;
+    Cudd_AggregationType saveCheck;
+    
+    #ifdef DD_DEBUG
+    printf("ddTreeSiftingAux ");
+    Mtr_PrintGroups(treenode,1);
+    #endif
+    
+    auxnode = treenode;
+    while (auxnode != NULL) {
+        if (auxnode->child != NULL) {
+            if (!ddTreeSiftingAux(table, auxnode->child, method))
+                return(0);
+            saveCheck = table->groupcheck;
+            table->groupcheck = CUDD_NO_CHECK;
+            if (method != CUDD_REORDER_LAZY_SIFT)
+                res = ddReorderChildren(table, auxnode, CUDD_REORDER_GROUP_SIFT);
+            else
+                res = ddReorderChildren(table, auxnode, CUDD_REORDER_LAZY_SIFT);
+            table->groupcheck = saveCheck;
+            
+            if (res == 0)
+                return(0);
+        } else if (auxnode->size > 1) {
+            if (!ddReorderChildren(table, auxnode, method))
+                return(0);
+        }
+        auxnode = auxnode->younger;
+    }
+    
+    return(1);
+    
+} /* end of ddTreeSiftingAux */
+
+
+int
+cuddTreeSiftingMinMax(
   DdManager * table /**< %DD table */,
   Cudd_ReorderingType method /**< reordering method for the groups of leaves */)
 {
@@ -223,9 +393,8 @@ cuddTreeSifting(
     nvars = table->size;
 
 #ifdef DD_DEBUG
-    if (table->enableExtraDebug > 0 && !tempTree)
         (void) fprintf(table->out,"cuddTreeSifting:");
-    Mtr_PrintGroups(table->tree,table->enableExtraDebug <= 0);
+    Mtr_PrintGroups(table->tree,0);
 #endif
 
 #ifdef DD_STATS
@@ -240,6 +409,7 @@ cuddTreeSifting(
 	(void) fprintf(table->out,"#:IM_NODES  %8d: group tree nodes\n",
 		       ddCountInternalMtrNodes(table,table->tree));
 #endif
+    
 
     /* Initialize the group of each subtable to itself. Initially
     ** there are no groups. Groups are created according to the tree
@@ -250,7 +420,7 @@ cuddTreeSifting(
 
 
     /* Reorder. */
-    result = ddTreeSiftingAux(table, table->tree, method);
+    result = ddTreeSiftingAuxMinMax(table, table->tree, method);
 
 #ifdef DD_STATS		/* print stats */
     if (!tempTree && method == CUDD_REORDER_GROUP_SIFT &&
@@ -294,7 +464,7 @@ cuddTreeSifting(
 
 */
 static int
-ddTreeSiftingAux(
+ddTreeSiftingAuxMinMax(
   DdManager * table,
   MtrNode * treenode,
   Cudd_ReorderingType method)
@@ -315,15 +485,15 @@ ddTreeSiftingAux(
 	    saveCheck = table->groupcheck;
 	    table->groupcheck = CUDD_NO_CHECK;
 	    if (method != CUDD_REORDER_LAZY_SIFT)
-	      res = ddReorderChildren(table, auxnode, CUDD_REORDER_GROUP_SIFT);
+            res = ddReorderChildrenMinMax(table, auxnode, CUDD_REORDER_GROUP_SIFT);
 	    else
-	      res = ddReorderChildren(table, auxnode, CUDD_REORDER_LAZY_SIFT);
+	      res = ddReorderChildrenMinMax(table, auxnode, CUDD_REORDER_LAZY_SIFT);
 	    table->groupcheck = saveCheck;
 
 	    if (res == 0)
 		return(0);
 	} else if (auxnode->size > 1) {
-	    if (!ddReorderChildren(table, auxnode, method))
+	    if (!ddReorderChildrenMinMax(table, auxnode, method))
 		return(0);
 	}
 	auxnode = auxnode->younger;
@@ -397,6 +567,157 @@ ddReorderChildren(
     ddFindNodeHiLo(table,treenode,&lower,&upper);
     /* If upper == -1 these variables do not exist yet. */
     if (upper == -1)
+    return(1);
+
+    if (treenode->flags == MTR_FIXED) {
+    result = 1;
+    } else {
+#ifdef DD_STATS
+    (void) fprintf(table->out," ");
+#endif
+    switch (method) {
+    case CUDD_REORDER_RANDOM:
+    case CUDD_REORDER_RANDOM_PIVOT:
+        result = cuddSwapping(table,lower,upper,method);
+        break;
+    case CUDD_REORDER_SIFT:
+        result = cuddSifting(table,lower,upper);
+        break;
+    case CUDD_REORDER_SIFT_CONVERGE:
+        do {
+        initialSize = table->keys - table->isolated;
+        result = cuddSifting(table,lower,upper);
+        if (initialSize <= table->keys - table->isolated)
+            break;
+#ifdef DD_STATS
+        else
+            (void) fprintf(table->out,"\n");
+#endif
+        } while (result != 0);
+        break;
+    case CUDD_REORDER_SYMM_SIFT:
+        result = cuddSymmSifting(table,lower,upper);
+        break;
+    case CUDD_REORDER_SYMM_SIFT_CONV:
+        result = cuddSymmSiftingConv(table,lower,upper);
+        break;
+    case CUDD_REORDER_GROUP_SIFT:
+        if (table->groupcheck == CUDD_NO_CHECK) {
+        result = ddGroupSifting(table,lower,upper,ddNoCheck,
+                    DD_NORMAL_SIFT);
+        } else if (table->groupcheck == CUDD_GROUP_CHECK5) {
+        result = ddGroupSifting(table,lower,upper,ddExtSymmCheck,
+                    DD_NORMAL_SIFT);
+        } else if (table->groupcheck == CUDD_GROUP_CHECK7) {
+        result = ddGroupSifting(table,lower,upper,ddExtSymmCheck,
+                    DD_NORMAL_SIFT);
+        } else {
+        (void) fprintf(table->err,
+                   "Unknown group ckecking method\n");
+        result = 0;
+        }
+        break;
+    case CUDD_REORDER_GROUP_SIFT_CONV:
+        do {
+        initialSize = table->keys - table->isolated;
+        if (table->groupcheck == CUDD_NO_CHECK) {
+            (void) ddGroupSifting(table,lower,upper,ddNoCheck,
+                                          DD_NORMAL_SIFT);
+        } else if (table->groupcheck == CUDD_GROUP_CHECK5) {
+            (void) ddGroupSifting(table,lower,upper,ddExtSymmCheck,
+                                          DD_NORMAL_SIFT);
+        } else if (table->groupcheck == CUDD_GROUP_CHECK7) {
+            (void) ddGroupSifting(table,lower,upper,ddExtSymmCheck,
+                                          DD_NORMAL_SIFT);
+        } else {
+            (void) fprintf(table->err,
+                   "Unknown group ckecking method\n");
+        }
+#ifdef DD_STATS
+        (void) fprintf(table->out,"\n");
+#endif
+        result = cuddWindowReorder(table,lower,upper,
+                       CUDD_REORDER_WINDOW4);
+        if (initialSize <= table->keys - table->isolated)
+            break;
+#ifdef DD_STATS
+        else
+            (void) fprintf(table->out,"\n");
+#endif
+        } while (result != 0);
+        break;
+    case CUDD_REORDER_WINDOW2:
+    case CUDD_REORDER_WINDOW3:
+    case CUDD_REORDER_WINDOW4:
+    case CUDD_REORDER_WINDOW2_CONV:
+    case CUDD_REORDER_WINDOW3_CONV:
+    case CUDD_REORDER_WINDOW4_CONV:
+        result = cuddWindowReorder(table,lower,upper,method);
+        break;
+    case CUDD_REORDER_ANNEALING:
+        result = cuddAnnealing(table,lower,upper);
+        break;
+    case CUDD_REORDER_GENETIC:
+        result = cuddGa(table,lower,upper);
+        break;
+    case CUDD_REORDER_LINEAR:
+        result = cuddLinearAndSifting(table,lower,upper);
+        break;
+    case CUDD_REORDER_LINEAR_CONVERGE:
+        do {
+        initialSize = table->keys - table->isolated;
+        result = cuddLinearAndSifting(table,lower,upper);
+        if (initialSize <= table->keys - table->isolated)
+            break;
+#ifdef DD_STATS
+        else
+            (void) fprintf(table->out,"\n");
+#endif
+        } while (result != 0);
+        break;
+    case CUDD_REORDER_EXACT:
+        result = cuddExact(table,lower,upper);
+        break;
+    case CUDD_REORDER_LAZY_SIFT:
+        result = ddGroupSifting(table,lower,upper,ddVarGroupCheck,
+                    DD_LAZY_SIFT);
+        break;
+    default:
+        return(0);
+    }
+    }
+
+    /* Create a single group for all the variables that were sifted,
+    ** so that they will be treated as a single block by successive
+    ** invocations of ddGroupSifting.
+    */
+    ddMergeGroups(table,treenode,lower,upper);
+
+#ifdef DD_DEBUG
+    if (table->enableExtraDebug > 0)
+        (void) fprintf(table->out,"ddReorderChildren:");
+#endif
+
+    return(result);
+
+} /* end of ddReorderChildren */
+
+
+static int
+ddReorderChildrenMinMax(
+  DdManager * table,
+  MtrNode * treenode,
+  Cudd_ReorderingType method)
+{
+    int lower;
+    int upper = 0;
+    int result;
+    unsigned int initialSize;
+
+    ddFindNodeHiLo(table,treenode,&lower,&upper);
+    //fprintf(stderr, "\nddFindNodeHiLo, low=%d, high=%d\n", lower, upper);
+    /* If upper == -1 these variables do not exist yet. */
+    if (upper == -1)
 	return(1);
 
     if (treenode->flags == MTR_FIXED) {
@@ -411,12 +732,12 @@ ddReorderChildren(
 	    result = cuddSwapping(table,lower,upper,method);
 	    break;
 	case CUDD_REORDER_SIFT:
-	    result = cuddSifting(table,lower,upper);
+	    result = cuddSiftingMinMax(table,lower,upper);
 	    break;
 	case CUDD_REORDER_SIFT_CONVERGE:
 	    do {
 		initialSize = table->keys - table->isolated;
-		result = cuddSifting(table,lower,upper);
+		result = cuddSiftingMinMax(table,lower,upper);
 		if (initialSize <= table->keys - table->isolated)
 		    break;
 #ifdef DD_STATS
@@ -664,16 +985,18 @@ ddGroupSifting(
     int		*sifted;
     int		merged;
     int		dissolve;
+    int     percent;
 #ifdef DD_STATS
     unsigned	previousSize;
 #endif
     int		xindex;
 
     nvars = table->size;
+    //nvars = upper+1-lower;
 
     /* Order variables to sift. */
     sifted = NULL;
-    var = ALLOC(IndexKey,nvars);
+    var = ALLOC(IndexKey,upper+1-lower);
     if (var == NULL) {
 	table->errorCode = CUDD_MEMORY_OUT;
 	goto ddGroupSiftingOutOfMem;
@@ -685,7 +1008,8 @@ ddGroupSifting(
     }
 
     /* Here we consider only one representative for each group. */
-    for (i = 0, classes = 0; i < nvars; i++) {
+    //for (i = 0, classes = 0; i < nvars; i++) {
+    for (i = lower, classes = 0; i < upper+1; i++) {
 	sifted[i] = 0;
 	x = table->perm[i];
 	if ((unsigned) x >= table->subtables[x].next) {
@@ -698,12 +1022,15 @@ ddGroupSifting(
     util_qsort(var, classes, sizeof(IndexKey), ddUniqueCompareGroup);
 
     if (lazyFlag) {
-	for (i = 0; i < nvars; i ++) {
+	//for (i = 0; i < nvars; i ++) {
+        for (i = lower; i < upper+1; i ++) {
 	    ddResetVarHandled(table, i);
 	}
     }
 
     /* Now sift. */
+    percent = ddMin(table->siftMaxVar,classes)/50+1;
+
     for (i = 0; i < ddMin(table->siftMaxVar,classes); i++) {
 	if (table->ddTotalNumberSwapping >= table->siftMaxSwap)
 	    break;
@@ -718,6 +1045,9 @@ ddGroupSifting(
             break;
         }
 	xindex = var[i].index;
+    if (i % percent == 0) {
+        fprintf(stderr, ".");
+    }
 	if (sifted[xindex] == 1) /* variable already sifted as part of group */
 	    continue;
 	x = table->perm[xindex]; /* find current level of this variable */

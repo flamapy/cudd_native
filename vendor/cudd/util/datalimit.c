@@ -43,29 +43,23 @@
 
 #include "config.h"
 
-#if HAVE_STDINT_H == 1
-#include <stdint.h>
-#endif
-#if HAVE_STDDEF_H == 1
-#include <stddef.h>
-#endif
-
-#if HAVE_SYS_RESOURCE_H == 1
-#if HAVE_SYS_TIME_H == 1
-#include <sys/time.h>
-#endif
-#include <sys/resource.h>
-#endif
-
-#ifdef _WIN32
+#include <stdio.h>
+#if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
+#elif defined(__linux__) 
+#include <sys/sysinfo.h>
+#include <unistd.h>
+#elif defined(__APPLE__)
+#include <sys/types.h>
+#include <sys/sysctl.h>
 #endif
 
 /**
  * @brief Default value returned if getrlimit not available.
  */
 #ifndef RLIMIT_DATA_DEFAULT
-#define RLIMIT_DATA_DEFAULT 268435456	/* assume 256MB by default */
+//#define RLIMIT_DATA_DEFAULT 268435456	/* assume 256MB by default */
+#define RLIMIT_DATA_DEFAULT 17179869184 /* Fuck that, 16GB */
 #endif
 
 /**
@@ -88,25 +82,32 @@ EXTERN size_t getSoftDataLimit(void);
 size_t
 getSoftDataLimit(void)
 {
-#if HAVE_SYS_RESOURCE_H == 1 && HAVE_GETRLIMIT == 1 && defined(RLIMIT_DATA)
-    struct rlimit rl;
-    int result;
-
-    result = getrlimit(RLIMIT_DATA, &rl);
-    if (result != 0 || rl.rlim_cur == RLIM_INFINITY)
-	return (size_t) RLIMIT_DATA_DEFAULT;
-    else
-	return (size_t) rl.rlim_cur;
-#elif defined(_WIN32)
-    /* Not quite the same, because this returns available physical memory. */
+#if defined(_WIN32) || defined(_WIN64)
     MEMORYSTATUSEX statex;
     statex.dwLength = sizeof(statex);
-    if (GlobalMemoryStatusEx(&statex))
-	return (size_t) statex.ullTotalPhys;
-    else
-	return (size_t) RLIMIT_DATA_DEFAULT;
+    if (GlobalMemoryStatusEx(&statex)) {
+        return statex.ullTotalPhys;
+    } else {
+       return RLIMIT_DATA_DEFAULT;
+    }
+#elif defined(__linux__)
+    struct sysinfo info;
+    if (sysinfo(&info) == 0) {
+        return (size_t) info.totalram * info.mem_unit;
+    } else {
+       return RLIMIT_DATA_DEFAULT;
+    }
+#elif defined(__APPLE__)
+    int mib[2] = {CTL_HW, HW_MEMSIZE};
+    int64_t ram;
+    size_t len = sizeof(ram);
+    if (sysctl(mib, 2, &ram, &len, NULL, 0) == 0) {
+        return ram;
+    } else {  
+      return RLIMIT_DATA_DEFAULT;
+    }
 #else
-    return (size_t) RLIMIT_DATA_DEFAULT;
+    return RLIMIT_DATA_DEFAULT;
 #endif
 
 } /* end of getSoftDataLimit */

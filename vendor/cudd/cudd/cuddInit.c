@@ -103,7 +103,7 @@ Cudd_Init(
   unsigned int numVars /**< initial number of %BDD variables (i.e., subtables) */,
   unsigned int numVarsZ /**< initial number of %ZDD variables (i.e., subtables) */,
   unsigned int numSlots /**< initial size of the unique tables */,
-  unsigned int cacheSize /**< initial size of the cache */,
+  unsigned long cacheSize /**< initial size of the cache */,
   size_t maxMemory /**< target maximum memory occupation */)
 {
     DdManager *unique;
@@ -115,8 +115,12 @@ Cudd_Init(
     DD_OOMFP saveHandler;
 
     if (maxMemory == 0) {
-	maxMemory = getSoftDataLimit();
+	maxMemory = getSoftDataLimit() / 10;
     }
+    //if (maxMemory > 1024*1024*1024)
+    //	    printf("maxMemory %luGB", maxMemory/1024/1024/1024);
+    //else
+    //	    printf("maxMemory %luMB", maxMemory/1024/1024);
     looseUpTo = (unsigned int) ((maxMemory / sizeof(DdNode)) /
 				DD_MAX_LOOSE_FRACTION);
     unique = cuddInitTable(numVars,numVarsZ,numSlots,looseUpTo);
@@ -124,6 +128,11 @@ Cudd_Init(
     unique->maxmem = (size_t) maxMemory / 10 * 9;
     maxCacheSize = (unsigned int) ((maxMemory / sizeof(DdCache)) /
 				   DD_MAX_CACHE_FRACTION);
+    /* DFA 11-05-2024 */
+    if (cacheSize > maxCacheSize)
+       cacheSize = maxCacheSize;
+    /* end DFA */
+
     result = cuddInitCache(unique,cacheSize,maxCacheSize);
     if (result == 0) return(NULL);
 

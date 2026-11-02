@@ -80,8 +80,10 @@ static Move * ddSiftingUp (DdManager *table, int y, int xLow);
 static Move * ddSiftingDown (DdManager *table, int x, int xHigh);
 static int ddSiftingBackward (DdManager *table, int size, Move *moves);
 static int ddReorderPreprocess (DdManager *table);
+static int ddReorderPreprocessMinMax (DdManager *table, int min, int max);
 static int ddReorderPostprocess (DdManager *table);
 static int ddShuffle (DdManager *table, int *permutation);
+static int ddMyShuffle (DdManager *table, int *permutation);
 static int ddSiftUp (DdManager *table, int x, int xLow);
 static void bddFixTree (DdManager *table, MtrNode *treenode);
 static int ddUpdateMtrTree (DdManager *table, MtrNode *treenode, int *perm, int *invperm);
@@ -127,8 +129,10 @@ int
 Cudd_ReduceHeap(
   DdManager * table /**< %DD manager */,
   Cudd_ReorderingType heuristic /**< method used for reordering */,
-  int  minsize /**< bound below which no reordering occurs */)
+  int  minsize /**< bound below which no reordering occurs */
+  )
 {
+    
     DdHook *hook;
     int	result;
     unsigned int nextDyn;
@@ -155,7 +159,7 @@ Cudd_ReduceHeap(
     table->reorderings++;
 
     localTime = util_cpu_time();
-
+    
     /* Run the hook functions. */
     hook = table->preReorderingHook;
     while (hook != NULL) {
@@ -163,8 +167,9 @@ Cudd_ReduceHeap(
 	if (res == 0) return(0);
 	hook = hook->next;
     }
-
+    
     if (!ddReorderPreprocess(table)) return(0);
+    
     table->ddTotalNumberSwapping = 0;
 
     if (table->keys > table->peakLiveNodes) {
@@ -240,7 +245,7 @@ Cudd_ReduceHeap(
 	return(0);
 
     if (!ddReorderPostprocess(table))
-	return(0);
+            return(0);
 
     if (table->realign) {
 	if (!cuddZddAlignToBdd(table))
@@ -272,7 +277,162 @@ Cudd_ReduceHeap(
 
 } /* end of Cudd_ReduceHeap */
 
+int Cudd_AllocInteractionMatrix(DdManager* table) {
+   return  ddReorderPreprocess(table);
+}
 
+int Cudd_DeleteInteractionMatrix(DdManager* table) {
+    return ddReorderPostprocess(table);
+}
+int
+Cudd_ReduceHeapMinMax(
+                int min, int max,
+                DdManager * table /**< %DD manager */,
+                Cudd_ReorderingType heuristic /**< method used for reordering */,
+                int  minsize /**< bound below which no reordering occurs */
+)
+{
+    //fprintf(stderr, "ReduceHeap MinMax,  min=%d, max=%d\n", min, max);
+    DdHook *hook;
+    int    result;
+    unsigned int nextDyn;
+#ifdef DD_STATS
+    unsigned int initialSize;
+    unsigned int finalSize;
+#endif
+    unsigned long localTime;
+    
+    /* Don't reorder if there are too many dead nodes. */
+    if (table->keys - table->dead < (unsigned) minsize)
+        return(1);
+    
+    if (heuristic == CUDD_REORDER_SAME) {
+        heuristic = table->autoMethod;
+    }
+    if (heuristic == CUDD_REORDER_NONE) {
+        return(1);
+    }
+    
+    /* This call to Cudd_ReduceHeap does initiate reordering. Therefore
+     ** we count it.
+     */
+    table->reorderings++;
+    
+    localTime = util_cpu_time();
+    
+    /* Run the hook functions. */
+    hook = table->preReorderingHook;
+    while (hook != NULL) {
+        int res = (hook->f)(table, "BDD", (void *)heuristic);
+        if (res == 0) return(0);
+        hook = hook->next;
+    }
+
+    table->ddTotalNumberSwapping = 0;
+    
+    if (table->keys > table->peakLiveNodes) {
+        table->peakLiveNodes = table->keys;
+    }
+#ifdef DD_STATS
+    initialSize = (int) (table->keys - table->isolated);
+    table->totalNISwaps = 0;
+    
+    switch(heuristic) {
+        case CUDD_REORDER_RANDOM:
+        case CUDD_REORDER_RANDOM_PIVOT:
+            (void) fprintf(table->out,"#:I_RANDOM  ");
+            break;
+        case CUDD_REORDER_SIFT:
+        case CUDD_REORDER_SIFT_CONVERGE:
+        case CUDD_REORDER_SYMM_SIFT:
+        case CUDD_REORDER_SYMM_SIFT_CONV:
+        case CUDD_REORDER_GROUP_SIFT:
+        case CUDD_REORDER_GROUP_SIFT_CONV:
+            (void) fprintf(table->out,"#:I_SIFTING ");
+            break;
+        case CUDD_REORDER_WINDOW2:
+        case CUDD_REORDER_WINDOW3:
+        case CUDD_REORDER_WINDOW4:
+        case CUDD_REORDER_WINDOW2_CONV:
+        case CUDD_REORDER_WINDOW3_CONV:
+        case CUDD_REORDER_WINDOW4_CONV:
+            (void) fprintf(table->out,"#:I_WINDOW  ");
+            break;
+        case CUDD_REORDER_ANNEALING:
+            (void) fprintf(table->out,"#:I_ANNEAL  ");
+            break;
+        case CUDD_REORDER_GENETIC:
+            (void) fprintf(table->out,"#:I_GENETIC ");
+            break;
+        case CUDD_REORDER_LINEAR:
+        case CUDD_REORDER_LINEAR_CONVERGE:
+            (void) fprintf(table->out,"#:I_LINSIFT ");
+            break;
+        case CUDD_REORDER_EXACT:
+            (void) fprintf(table->out,"#:I_EXACT   ");
+            break;
+        default:
+            return(0);
+    }
+    (void) fprintf(table->out,"%8d: initial size",initialSize);
+#endif
+    
+    /* See if we should use alternate threshold for maximum growth. */
+    if (table->reordCycle && table->reorderings % table->reordCycle == 0) {
+        double saveGrowth = table->maxGrowth;
+        table->maxGrowth = table->maxGrowthAlt;
+        result = cuddTreeSiftingMinMax(table,heuristic);
+        table->maxGrowth = saveGrowth;
+    } else {
+        result = cuddTreeSiftingMinMax(table,heuristic);
+    }
+    
+#ifdef DD_STATS
+    (void) fprintf(table->out,"\n");
+    finalSize = (int) (table->keys - table->isolated);
+    (void) fprintf(table->out,"#:F_REORDER %8d: final size\n",finalSize);
+    (void) fprintf(table->out,"#:T_REORDER %8g: total time (sec)\n",
+                   ((double)(util_cpu_time() - localTime)/1000.0));
+    (void) fprintf(table->out,"#:N_REORDER %8d: total swaps\n",
+                   table->ddTotalNumberSwapping);
+    (void) fprintf(table->out,"#:M_REORDER %8d: NI swaps\n",
+                   table->totalNISwaps);
+#endif
+    
+    if (result == 0)
+        return(0);
+    
+
+    
+    if (table->realign) {
+        if (!cuddZddAlignToBdd(table))
+            return(0);
+    }
+    
+    nextDyn = (table->keys - table->constants.keys + 1) *
+    DD_DYN_RATIO + table->constants.keys;
+    if (table->reorderings < 20 || nextDyn > table->nextDyn)
+        table->nextDyn = nextDyn;
+    else
+        table->nextDyn += 20;
+    if (table->randomizeOrder != 0) {
+        table->nextDyn += Cudd_Random(table) & table->randomizeOrder;
+    }
+    table->reordered = 1;
+    
+    /* Run hook functions. */
+    hook = table->postReorderingHook;
+    while (hook != NULL) {
+        int res = (hook->f)(table, "BDD", (void *)(ptruint)localTime);
+        if (res == 0) return(0);
+        hook = hook->next;
+    }
+    /* Update cumulative reordering time. */
+    table->reordTime += util_cpu_time() - localTime;
+    
+    return(result);
+    
+} /* end of Cudd_ReduceHeap */
 /**
   @brief Reorders variables according to given permutation.
 
@@ -314,11 +474,12 @@ Cudd_ShuffleHeap(
     if (table->keys > table->peakLiveNodes) {
 	table->peakLiveNodes = table->keys;
     }
-
     perm = ALLOC(int, table->size);
     for (i = 0; i < table->size; i++)
 	perm[permutation[i]] = i;
     if (!ddCheckPermuation(table,table->tree,perm,permutation)) {
+        printf("ddCheckPermuation failed\n");
+
 	FREE(perm);
 	return(0);
     }
@@ -329,13 +490,58 @@ Cudd_ShuffleHeap(
     FREE(perm);
 
     result = ddShuffle(table,permutation);
-
     if (!ddReorderPostprocess(table)) return(0);
 
     return(result);
 
 } /* end of Cudd_ShuffleHeap */
 
+int
+Cudd_MyShuffleHeap(
+  DdManager * table /**< %DD manager */,
+  int * permutation /**< required variable permutation */)
+{
+
+    int    result;
+    int i;
+    int identity = 1;
+    int *perm;
+
+    /* Don't waste time in case of identity permutation. */
+    for (i = 0; i < table->size; i++) {
+    if (permutation[i] != table->invperm[i]) {
+        identity = 0;
+        break;
+    }
+    }
+    if (identity == 1) {
+    return(1);
+    }
+    if (!ddReorderPreprocess(table)) return(0);
+    if (table->keys > table->peakLiveNodes) {
+    table->peakLiveNodes = table->keys;
+    }
+    perm = ALLOC(int, table->size);
+    for (i = 0; i < table->size; i++)
+    perm[permutation[i]] = i;
+    if (!ddCheckPermuation(table,table->tree,perm,permutation)) {
+        printf("ddCheckPermuation failed\n");
+
+    FREE(perm);
+    return(0);
+    }
+    if (!ddUpdateMtrTree(table,table->tree,perm,permutation)) {
+    FREE(perm);
+    return(0);
+    }
+    FREE(perm);
+
+    result = ddMyShuffle(table,permutation);
+    if (!ddReorderPostprocess(table)) return(0);
+
+    return(result);
+
+} /* end of Cudd_ShuffleHeap */
 
 /*---------------------------------------------------------------------------*/
 /* Definition of internal functions                                          */
@@ -459,16 +665,100 @@ cuddSifting(
   int  lower,
   int  upper)
 {
+    int    i;
+    IndexKey *var;
+    int    size;
+    int    x;
+    int    result;
+#ifdef DD_STATS
+    int    previousSize;
+#endif
+
+    size = table->size;
+
+    /* Find order in which to sift variables. */
+    var = ALLOC(IndexKey,size);
+    if (var == NULL) {
+    table->errorCode = CUDD_MEMORY_OUT;
+    goto cuddSiftingOutOfMem;
+    }
+
+    for (i = 0; i < size; i++) {
+    x = table->perm[i];
+    var[i].index = i;
+    var[i].keys = table->subtables[x].keys;
+    }
+
+    util_qsort(var,size,sizeof(IndexKey),ddUniqueCompare);
+
+    /* Now sift. */
+    for (i = 0; i < ddMin(table->siftMaxVar,size); i++) {
+    if (table->ddTotalNumberSwapping >= table->siftMaxSwap)
+        break;
+        if (util_cpu_time() - table->startTime + table->reordTime
+            > table->timeLimit) {
+            table->autoDyn = 0; /* prevent further reordering */
+            break;
+        }
+        if (table->terminationCallback != NULL &&
+            table->terminationCallback(table->tcbArg)) {
+            table->autoDyn = 0; /* prevent further reordering */
+            break;
+        }
+    x = table->perm[var[i].index];
+
+    if (x < lower || x > upper || table->subtables[x].bindVar == 1)
+        continue;
+#ifdef DD_STATS
+    previousSize = (int) (table->keys - table->isolated);
+#endif
+    result = ddSiftingAux(table, x, lower, upper);
+    if (!result) goto cuddSiftingOutOfMem;
+#ifdef DD_STATS
+    if (table->keys < (unsigned) previousSize + table->isolated) {
+        (void) fprintf(table->out,"-");
+    } else if (table->keys > (unsigned) previousSize + table->isolated) {
+        (void) fprintf(table->out,"+");    /* should never happen */
+        (void) fprintf(table->err,"\nSize increased from %d to %u while sifting variable %d\n", previousSize, table->keys - table->isolated, var[i].index);
+    } else {
+        (void) fprintf(table->out,"=");
+    }
+    fflush(table->out);
+#endif
+    }
+
+    FREE(var);
+
+    return(1);
+
+cuddSiftingOutOfMem:
+
+    if (var != NULL) FREE(var);
+
+    return(0);
+
+} /* end of cuddSifting */
+
+
+int
+cuddSiftingMinMax(
+  DdManager * table,
+  int  lower,
+  int  upper)
+{
     int	i;
     IndexKey *var;
     int	size;
     int	x;
     int	result;
+    int percent;
+    int min;
+    int max;
 #ifdef DD_STATS
     int	previousSize;
 #endif
-
-    size = table->size;
+    //size = table->size;
+    size = upper+1-lower;
 
     /* Find order in which to sift variables. */
     var = ALLOC(IndexKey,size);
@@ -477,15 +767,18 @@ cuddSifting(
 	goto cuddSiftingOutOfMem;
     }
 
-    for (i = 0; i < size; i++) {
-	x = table->perm[i];
-	var[i].index = i;
-	var[i].keys = table->subtables[x].keys;
+    //for (i = 0; i < size; i++) {
+    int c = 0;
+    for (i = lower; i < upper+1; i++) {
+	x = table->invperm[i];
+	var[c].index = x;
+	var[c++].keys = table->subtables[x].keys;
     }
-
     util_qsort(var,size,sizeof(IndexKey),ddUniqueCompare);
 
     /* Now sift. */
+    percent = ddMin(table->siftMaxVar,size)/50+1;
+
     for (i = 0; i < ddMin(table->siftMaxVar,size); i++) {
 	if (table->ddTotalNumberSwapping >= table->siftMaxSwap)
 	    break;
@@ -499,14 +792,20 @@ cuddSifting(
             table->autoDyn = 0; /* prevent further reordering */
             break;
         }
+        //fprintf(stderr, "i %d\n", i);
 	x = table->perm[var[i].index];
-
+        //fprintf(stderr, "Reordering var %d, x %d, lower %d, upper %d, weird thing %d\n", var[i].index, x, lower, upper, table->subtables[x].bindVar);
+        if (i % percent == 0) {
+            fprintf(stderr, ".");
+        }
 	if (x < lower || x > upper || table->subtables[x].bindVar == 1)
 	    continue;
 #ifdef DD_STATS
 	previousSize = (int) (table->keys - table->isolated);
 #endif
-	result = ddSiftingAux(table, x, lower, upper);
+
+	    result = ddSiftingAux(table, x, lower, upper);
+
 	if (!result) goto cuddSiftingOutOfMem;
 #ifdef DD_STATS
 	if (table->keys < (unsigned) previousSize + table->isolated) {
@@ -1788,15 +2087,52 @@ ddReorderPreprocess(
 	if (table->vars[i]->ref == 1) table->isolated++;
     }
 
-    /* Initialize the interaction matrix. */
-    res = cuddInitInteract(table);
-    if (res == 0) return(0);
 
+    /* Initialize the interaction matrix. */
+    //fprintf(stderr, "Before interaction matrix\n");
+    //res = cuddInitInteract(table);
+    res = cuddInitInteract(table);
+    //fprintf(stderr, "After interaction matrix\n");
+
+    if (res == 0) return(0);
+    //}
     return(1);
 
 } /* end of ddReorderPreprocess */
 
-
+static int
+ddReorderPreprocessMinMax(
+                    DdManager * table,
+                    int min, int max)
+{
+    int i;
+    int res;
+    
+    /* Clear the cache. */
+    cuddCacheFlush(table);
+    cuddLocalCacheClearAll(table);
+    
+    /* Eliminate dead nodes. Do not scan the cache again. */
+    cuddGarbageCollect(table,0);
+    
+    /* Initialize number of isolated projection functions. */
+    table->isolated = 0;
+    for (i = 0; i < table->size; i++) {
+        if (table->vars[i]->ref == 1) table->isolated++;
+    }
+    
+    
+    /* Initialize the interaction matrix. */
+    //fprintf(stderr, "Before interaction matrix\n");
+    //res = cuddInitInteract(table);
+    res = cuddInitInteractMinMax(table, min, max);
+    //fprintf(stderr, "After interaction matrix\n");
+    
+    if (res == 0) return(0);
+    //}
+    return(1);
+    
+} /* end of ddReorderPreprocess */
 /**
   @brief Cleans up at the end of reordering.
 
@@ -1844,12 +2180,12 @@ ddShuffle(
     int		position;
     int		numvars;
     int		result;
-#ifdef DD_STATS
+//#ifdef DD_STATS
     unsigned long localTime;
     int		initialSize;
     int		finalSize;
     int		previousSize;
-#endif
+//#endif
 
     table->ddTotalNumberSwapping = 0;
 #ifdef DD_STATS
@@ -1861,14 +2197,17 @@ ddShuffle(
 #endif
 
     numvars = table->size;
-
+    //fprintf(stderr, " ddSuffle, numvars %d", numvars);
     for (level = 0; level < numvars; level++) {
 	index = permutation[level];
 	position = table->perm[index];
-#ifdef DD_STATS
+    //fprintf(stderr, "level %5d, index %5d, position %5d\n", level, index, position);
+
+//#ifdef DD_STATS
 	previousSize = table->keys - table->isolated;
-#endif
+//#endif
 	result = ddSiftUp(table,position,level);
+	//fprintf(stderr, " %d keys\n", table->keys - table->isolated);
 	if (!result) return(0);
 #ifdef DD_STATS
 	if (table->keys < (unsigned) previousSize + table->isolated) {
@@ -1898,6 +2237,60 @@ ddShuffle(
 
 } /* end of ddShuffle */
 
+static int
+ddMyShuffle(
+  DdManager * table,
+  int * permutation)
+{
+    int        index;
+    int        level;
+    int        position;
+    int        numvars;
+    int        result;
+//#ifdef DD_STATS
+    unsigned long localTime;
+    int        initialSize;
+    int        finalSize;
+    int        previousSize;
+//#endif
+    table->ddTotalNumberSwapping = 0;
+#ifdef DD_STATS
+    localTime = util_cpu_time();
+    initialSize = table->keys - table->isolated;
+    (void) fprintf(table->out,"#:I_SHUFFLE %8d: initial size\n",
+           initialSize);
+    table->totalNISwaps = 0;
+#endif
+    numvars = table->size;
+    int *invpermutation = malloc(sizeof(int)*numvars+1);
+    for(int x = 0; x <numvars; x++)
+        invpermutation[permutation[x]]= x;
+    int maxMoves = 1;
+    bool change;
+    do {
+        change = false;
+        int moves = 0;
+        for (level = 0; level < numvars && moves < maxMoves; level++) {
+            index    = permutation[level];
+            position = table->perm[index];
+            // We move the variable up only if
+            //   a) It has to go up
+            //   b) It does not overtake a variable going further up
+            if (position > level && invpermutation[table->invperm[position-1]] > level ) {
+                int size = cuddSwapInPlace(table,position-1,position);
+                //fprintf(stderr, "SwapInPlace moves=%6d, maxMoves=%6d, index, %6d, position %6d, objective %6d keys %d\n", moves , maxMoves, index, position-1, level, table->keys - table->isolated);
+                moves++;
+                change = true;
+            }
+        }
+        maxMoves++;
+    } while (change);
+    
+    free(invpermutation);
+    return(1);
+
+} /* end of ddShuffle */
+
 
 /**
   @brief Moves one variable up.
@@ -1918,7 +2311,7 @@ ddSiftUp(
 {
     int        y;
     int        size;
-
+   //fprintf(stderr, "ddSiftUp x=%d xLow=%d ",x, xLow);
     y = cuddNextLow(table,x);
     while (y >= xLow) {
 	size = cuddSwapInPlace(table,y,x);
@@ -1928,6 +2321,7 @@ ddSiftUp(
 	x = y;
 	y = cuddNextLow(table,x);
     }
+//fprintf(stderr, "\n");
     return(1);
 
 } /* end of ddSiftUp */
@@ -2051,16 +2445,26 @@ ddCheckPermuation(
 	    maxLevel = level;
     }
     size = maxLevel - minLevel + 1;
-    if (size != treenode->size)
+    if (size != treenode->size) {
+        printf("minLevel %d, maxLevel %d\n", minLevel, maxLevel);
+        printf("0 Error root size %d treenode %p, low %d, size %d\n", size,
+               treenode, treenode->low, treenode->size);
 	return(0);
+    }
 
     if (treenode->child != NULL) {
-	if (!ddCheckPermuation(table, treenode->child, perm, invperm))
+        if (!ddCheckPermuation(table, treenode->child, perm, invperm)) {
+            printf("1 Error child, treenode %p, low %d, size %d\n",
+                   treenode, treenode->low, treenode->size);
 	    return(0);
+        }
     }
     if (treenode->younger != NULL) {
-	if (!ddCheckPermuation(table, treenode->younger, perm, invperm))
+        if (!ddCheckPermuation(table, treenode->younger, perm, invperm)) {
+            printf("2 Error younger , treenode %p, low %d, size %d\n",
+                   treenode, treenode->low, treenode->size);
 	    return(0);
+        }
     }
     return(1);
 }

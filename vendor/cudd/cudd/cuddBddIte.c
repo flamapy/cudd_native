@@ -1,20 +1,4 @@
-/**
-  @file 
-
-  @ingroup cudd
-
-  @brief %BDD ITE function and satellites.
-
-  @author Fabio Somenzi
-
-  @copyright@parblock
-  Copyright (c) 1995-2015, Regents of the University of Colorado
-
-  All rights reserved.
-
-  Redistribution and use in source and binary forms, with or without
-  modification, are permitted provided that the following conditions
-  are met:
+/*
 
   Redistributions of source code must retain the above copyright
   notice, this list of conditions and the following disclaimer.
@@ -1083,7 +1067,208 @@ cuddBddAndRecur(
 
 } /* end of cuddBddAndRecur */
 
+typedef struct _orderHelper {
+    DdNode* thePointer;
+    int     thePosition;
+} orderHelper;
 
+static int
+comparePositions(
+                     void const * ptrX,
+                     void const * ptrY)
+{
+    orderHelper const * pX = (orderHelper const *) ptrX;
+    orderHelper const * pY = (orderHelper const *) ptrY;
+
+    return(pY->thePosition - pX->thePosition);
+    
+}
+
+
+DdNode *
+cuddBddOnlyOne(
+               DdManager * manager,
+               DdNode **vector, int vl) {
+
+    DdNode *one, *zero;
+    int counterOne = 0, size = 0, howmany = 0;
+    one = DD_ONE(manager);
+    zero = Cudd_Not(one);
+    orderHelper *o = malloc(sizeof(orderHelper)*(vl+1));
+    orderHelper *traverse = o;
+    int c = 0;
+    for(DdNode** t = vector; c < vl; t++, c++) {
+        if (*t != zero && *t != one) {
+            orderHelper myHelper;
+            myHelper.thePointer = *t;
+            myHelper.thePosition = manager->perm[(*t)->index];
+            *traverse++ = myHelper;
+            size++;
+        }
+        if (*t == one) counterOne++;
+    }
+    if (counterOne == 1) {
+        DdNode* res = one;
+        for(DdNode** t = vector; c < vl; t++, c++) {
+            if (*t != zero && *t != one)
+                res = Cudd_bddAnd(manager, res, Cudd_Not(*t));
+        }
+        free(o);
+
+        return res;
+    }
+    if (counterOne > 1) {
+        free(o);
+        return zero;
+    }
+    if (size == 0) {
+        free(o);
+        return one;
+    }
+    if (size == 1) {
+        free(o);
+        cuddRef(vector[0]);
+        return vector[0];
+    }
+    // Now reorder the variables...
+    util_qsort(o, size, sizeof(orderHelper), comparePositions);
+    orderHelper* trav = o;
+    DdNode *lastThen = trav->thePointer;
+    DdNode *lastElse = lastThen;
+    trav++;
+    howmany = 1;
+    while (howmany < size-1) {
+        DdNode *newThen  = cuddUniqueInter(manager,trav->thePointer->index,one ,lastThen);
+        if (newThen == NULL) {
+            free(o);
+            return(NULL);
+        }
+        cuddRef(newThen);
+        if (lastThen == lastElse)
+            lastElse  = cuddUniqueInter(manager,trav->thePointer->index,lastThen, Cudd_Not(lastElse));
+        else
+            lastElse  = cuddUniqueInter(manager,trav->thePointer->index,lastThen, lastElse);
+        
+        if (lastElse == NULL) {
+            free(o);
+            return(NULL);
+        }
+        cuddRef(lastElse);
+        trav++;
+        howmany++;
+        lastThen = newThen;
+    }
+    DdNode *res = NULL;
+    if (lastThen == lastElse)
+        res  = cuddUniqueInter(manager,trav->thePointer->index,lastThen, Cudd_Not(lastElse));
+    else
+        res  = cuddUniqueInter(manager,trav->thePointer->index,lastThen, lastElse);
+    
+    if (res == NULL) {
+        //Cudd_IterDerefBdd(manager, lastThen);
+        //Cudd_IterDerefBdd(manager, lastElse);
+        free(o);
+        return(NULL);
+    }
+    //cuddDeref(lastThen);
+    //cuddDeref(lastElse);
+    cuddRef(res);
+
+    free(o);
+    return Cudd_Not(res);
+}
+
+DdNode *
+cuddBddMutuallyExclusive(
+               DdManager * manager,
+               DdNode **vector, int vl) {
+
+    DdNode *one, *zero;
+    int counterOne = 0, size = 0, howmany = 0;
+    one = DD_ONE(manager);
+    zero = Cudd_Not(one);
+    orderHelper *o = malloc(sizeof(orderHelper)*(vl+1));
+    orderHelper *traverse = o;
+    int c = 0;
+    for(DdNode** t = vector; c < vl; t++, c++) {
+        if (*t != zero && *t != one) {
+            orderHelper myHelper;
+            myHelper.thePointer = *t;
+            myHelper.thePosition = manager->perm[(*t)->index];
+            *traverse++ = myHelper;
+            size++;
+        }
+        if (*t == one) counterOne++;
+    }
+    if (counterOne == 1) {
+        DdNode* res = one;
+        for(DdNode** t = vector; c < vl; t++, c++) {
+            if (*t != zero && *t != one)
+                res = Cudd_bddAnd(manager, res, Cudd_Not(*t));
+        }
+        free(o);
+
+        return res;
+    }
+    if (counterOne > 1) {
+        free(o);
+        return zero;
+    }
+    if (size == 0) {
+        free(o);
+        return one;
+    }
+    if (size == 1) {
+        free(o);
+        return one;
+    }
+    // Now reorder the variables...
+    util_qsort(o, size, sizeof(orderHelper), comparePositions);
+    orderHelper* trav = o;
+    DdNode *lastThen = trav->thePointer;
+    DdNode *lastElse = lastThen;
+    trav++;
+    howmany = 1;
+    while (howmany < size-1) {
+        DdNode *newThen  = cuddUniqueInter(manager,trav->thePointer->index,one ,lastThen);
+        if (newThen == NULL) {
+            free(o);
+            return(NULL);
+        }
+        cuddRef(newThen);
+        if (lastThen == lastElse) // First time in the loop
+            lastElse  = cuddUniqueInter(manager,trav->thePointer->index,lastThen, zero);
+        else // The other times
+            lastElse  = cuddUniqueInter(manager,trav->thePointer->index,lastThen, lastElse);
+        
+        if (lastElse == NULL) {
+            free(o);
+            return(NULL);
+        }
+        cuddRef(lastElse);
+        trav++;
+        howmany++;
+        lastThen = newThen;
+    }
+    DdNode *res = NULL;
+    if (lastThen == lastElse) // The loop was not executed
+        res  = cuddUniqueInter(manager,trav->thePointer->index,lastThen, zero);
+    else // The rest of the times
+        res  = cuddUniqueInter(manager,trav->thePointer->index,lastThen, lastElse);
+    
+    if (res == NULL) {
+        //Cudd_IterDerefBdd(manager, lastThen);
+        //Cudd_IterDerefBdd(manager, lastElse);
+        free(o);
+        return(NULL);
+    }
+    //cuddDeref(lastThen);
+    //cuddDeref(lastElse);
+    cuddRef(res);
+
+    free(o);
+    return Cudd_Not(res);
+}
 /**
   @brief Implements the recursive step of Cudd_bddXor.
 

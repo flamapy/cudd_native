@@ -58,7 +58,7 @@
 /*---------------------------------------------------------------------------*/
 
 #include <inttypes.h>
-
+#include <stdbool.h>
 /*---------------------------------------------------------------------------*/
 /* Constant declarations                                                     */
 /*---------------------------------------------------------------------------*/
@@ -808,7 +808,7 @@ extern DdNode * Cudd_bddMinimize(DdManager *dd, DdNode *f, DdNode *c);
 extern DdNode * Cudd_SubsetCompress(DdManager *dd, DdNode *f, int nvars, int threshold);
 extern DdNode * Cudd_SupersetCompress(DdManager *dd, DdNode *f, int nvars, int threshold);
 extern int Cudd_addHarwell(FILE *fp, DdManager *dd, DdNode **E, DdNode ***x, DdNode ***y, DdNode ***xn, DdNode ***yn_, int *nx, int *ny, int *m, int *n, int bx, int sx, int by, int sy, int pr);
-extern DdManager * Cudd_Init(unsigned int numVars, unsigned int numVarsZ, unsigned int numSlots, unsigned int cacheSize, size_t maxMemory);
+extern DdManager * Cudd_Init(unsigned int numVars, unsigned int numVarsZ, unsigned int numSlots, unsigned long cacheSize, size_t maxMemory);
 extern void Cudd_Quit(DdManager *unique);
 extern int Cudd_PrintLinear(DdManager *table);
 extern int Cudd_ReadLinear(DdManager *table, int x, int y);
@@ -840,7 +840,9 @@ extern void Cudd_RecursiveDerefZdd(DdManager *table, DdNode *n);
 extern void Cudd_Deref(DdNode *node);
 extern int Cudd_CheckZeroRef(DdManager *manager);
 extern int Cudd_ReduceHeap(DdManager *table, Cudd_ReorderingType heuristic, int minsize);
+extern int Cudd_ReduceHeapMinMax(int min, int max, DdManager *table, Cudd_ReorderingType heuristic, int minsize);
 extern int Cudd_ShuffleHeap(DdManager *table, int *permutation);
+extern int Cudd_MyShuffleHeap(DdManager *table, int *permutation);
 extern DdNode * Cudd_Eval(DdManager *dd, DdNode *f, int *inputs);
 extern DdNode * Cudd_ShortestPath(DdManager *manager, DdNode *f, int *weight, int *support, int *length);
 extern DdNode * Cudd_LargestCube(DdManager *manager, DdNode *f, int *length);
@@ -965,6 +967,7 @@ extern int Cudd_bddIsVarToBeGrouped(DdManager *dd, int index);
 extern int Cudd_bddSetVarToBeUngrouped(DdManager *dd, int index);
 extern int Cudd_bddIsVarToBeUngrouped(DdManager *dd, int index);
 extern int Cudd_bddIsVarHardGroup(DdManager *dd, int index);
+extern int Cudd_getLevelNodes(DdManager *dd, int level);
 #ifdef MTR_H_
 extern MtrNode * Cudd_ReadTree(DdManager *dd);
 extern void Cudd_SetTree(DdManager *dd, MtrNode *tree);
@@ -973,9 +976,15 @@ extern MtrNode * Cudd_ReadZddTree(DdManager *dd);
 extern void Cudd_SetZddTree(DdManager *dd, MtrNode *tree);
 extern void Cudd_FreeZddTree(DdManager *dd);
 extern MtrNode * Cudd_MakeTreeNode(DdManager *dd, unsigned int low, unsigned int size, unsigned int type);
+extern MtrNode * Cudd_MakeTreeNodeFix (DdManager *dd, unsigned int low, unsigned int size, unsigned int type);
 extern MtrNode * Cudd_MakeZddTreeNode(DdManager *dd, unsigned int low, unsigned int size, unsigned int type);
 #endif
-
+extern int cuddDestroySubtables(DdManager * unique, int  n);
+extern DdNode *    cuddBddOnlyOne(DdManager * manager, DdNode **vector, int vl);
+extern DdNode *    cuddBddMutuallyExclusive(DdManager * manager, DdNode **vector, int vl);
+// DFA 24/06/2019 related variables functionality
+extern void Cudd_relateVars(DdManager* unique, int* varSet, int len);
+// END DFA
 #ifdef __cplusplus
 } /* end of extern "C" */
 #endif

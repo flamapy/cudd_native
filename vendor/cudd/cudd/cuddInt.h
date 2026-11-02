@@ -467,6 +467,7 @@ struct DdManager {
     unsigned int reorderings;	/**< number of calls to Cudd_ReduceHeap */
     unsigned int maxReorderings;/**< maximum number of calls to Cudd_ReduceHeap */
     int siftMaxVar;		/**< maximum number of vars sifted */
+    bool relatedVars;
     int siftMaxSwap;		/**< maximum number of swaps per sifting */
     int ddTotalNumberSwapping;  /**< number of %BDD/%ADD swaps completed */
     int zddTotalNumberSwapping; /**< number of %ZDD swaps completed */
@@ -1082,7 +1083,7 @@ extern DdNode * cuddBddAndRecur(DdManager *manager, DdNode *f, DdNode *g);
 extern DdNode * cuddBddXorRecur(DdManager *manager, DdNode *f, DdNode *g);
 extern DdNode * cuddBddTransfer(DdManager *ddS, DdManager *ddD, DdNode *f);
 extern DdNode * cuddAddBddDoPattern(DdManager *dd, DdNode *f);
-extern int cuddInitCache(DdManager *unique, unsigned int cacheSize, unsigned int maxCacheSize);
+extern int cuddInitCache(DdManager *unique, unsigned long cacheSize, unsigned long maxCacheSize);
 extern void cuddCacheInsert(DdManager *table, ptruint op, DdNode *f, DdNode *g, DdNode *h, DdNode *data);
 extern void cuddCacheInsert2(DdManager *table, DdNode * (*)(DdManager *, DdNode *, DdNode *), DdNode *f, DdNode *g, DdNode *data);
 extern void cuddCacheInsert1(DdManager *table, DdNode * (*)(DdManager *, DdNode *), DdNode *f, DdNode *data);
@@ -1115,11 +1116,15 @@ extern DdNode * cuddAddRestrictRecur(DdManager *dd, DdNode *f, DdNode *c);
 extern DdNode * cuddBddLICompaction(DdManager *dd, DdNode *f, DdNode *c);
 extern int cuddGa(DdManager *table, int lower, int upper);
 extern int cuddTreeSifting(DdManager *table, Cudd_ReorderingType method);
+extern int cuddTreeSiftingMinMax(DdManager *table, Cudd_ReorderingType method);
 extern int cuddZddInitUniv(DdManager *zdd);
 extern void cuddZddFreeUniv(DdManager *zdd);
 extern void cuddSetInteract(DdManager *table, int x, int y);
 extern int cuddTestInteract(DdManager *table, int x, int y);
 extern int cuddInitInteract(DdManager *table);
+extern int cuddInitInteractMinMax(DdManager *table, int min, int max);
+extern int Cudd_AllocInteractionMatrix(DdManager* table);
+extern int Cudd_DeleteInteractionMatrix(DdManager* table);
 extern DdLocalCache * cuddLocalCacheInit(DdManager *manager, unsigned int keySize, unsigned int cacheSize, unsigned int maxCacheSize);
 extern void cuddLocalCacheQuit(DdLocalCache *cache);
 extern void cuddLocalCacheInsert(DdLocalCache *cache, DdNodePtr *key, DdNode *value);
@@ -1163,6 +1168,7 @@ extern void cuddClearDeathRow(DdManager *table);
 extern void cuddShrinkDeathRow(DdManager *table);
 extern DdNode * cuddDynamicAllocNode(DdManager *table);
 extern int cuddSifting(DdManager *table, int lower, int upper);
+extern int cuddSiftingMinMax(DdManager *table, int lower, int upper);
 extern int cuddSwapping(DdManager *table, int lower, int upper, Cudd_ReorderingType heuristic);
 extern int cuddNextHigh(DdManager *table, int x);
 extern int cuddNextLow(DdManager *table, int x);
@@ -1239,7 +1245,7 @@ extern int cuddZddSymmCheck(DdManager *table, int x, int y);
 extern int cuddZddSymmSifting(DdManager *table, int lower, int upper);
 extern int cuddZddSymmSiftingConv(DdManager *table, int lower, int upper);
 extern int cuddZddP(DdManager *zdd, DdNode *f);
-
+extern void cuddrelateMinMax(DdManager* unique, int var, int* min, int* max);
 #ifdef __cplusplus
 } /* end of extern "C" */
 #endif

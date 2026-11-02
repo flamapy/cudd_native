@@ -4771,3 +4771,11 @@ addMultiplicityGroups(
     return(1);
 
 } /* end of addMultiplicityGroups */
+
+int Cudd_getLevelNodes(DdManager *table, int level) {
+    int isolated;
+    isolated = table->vars[level]->ref == 1;
+    //printf("level %d keys %d ref %d\n", level, table->subtables[level].keys, table->vars[level]->ref);
+    //return(table->subtables[level].keys - table->subtables[level].dead - isolated);
+    return(table->subtables[level].keys - table->subtables[level].dead);
+};

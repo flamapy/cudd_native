@@ -106,8 +106,8 @@
 int
 cuddInitCache(
   DdManager * unique /**< unique table */,
-  unsigned int cacheSize /**< initial size of the cache */,
-  unsigned int maxCacheSize /**< cache size beyond which no resizing occurs */)
+  unsigned long cacheSize /**< initial size of the cache */,
+  unsigned long maxCacheSize /**< cache size beyond which no resizing occurs */)
 {
     int i;
     unsigned int logSize;
@@ -120,11 +120,13 @@ cuddInitCache(
     ** initial cache size. */
     logSize = cuddComputeFloorLog2(ddMax(cacheSize,unique->slots/2));
     cacheSize = 1U << logSize;
+    //printf(" cache size is %u, maxCacheSize %u\n", cacheSize, maxCacheSize);
     unique->acache = ALLOC(DdCache,cacheSize+1);
     if (unique->acache == NULL) {
 	unique->errorCode = CUDD_MEMORY_OUT;
 	return(0);
     }
+    //printf(" Cache allocated OK\n");
     /* If the size of the cache entry is a power of 2, we want to
     ** enforce alignment to that power of two. This happens when
     ** DD_CACHE_PROFILE is not defined. */

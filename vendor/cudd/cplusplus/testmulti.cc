@@ -55,18 +55,21 @@
 #if HAVE_WORKING_THREAD == 1
 #include <thread>
 
+using namespace cudd;
+
 /**
  * @brief Taks performed by each thread.
  */
 class Task {
 public:
+    Task(int i, int var)
     /** Constructor. */
     Task(int n, std::ostringstream & os) : n(n), os(os) {}
     /** Builds the hidden weight bit function and reorders the variables. */
     void operator()(void) {
         Cudd mgr;
         mgr.AutodynEnable();
-        int nvars = n + 32;
+        int nvars = n + 60;
         std::vector<BDD> vars;
         for (int i = 0; i != nvars; ++i) {
             vars.push_back(mgr.bddVar());

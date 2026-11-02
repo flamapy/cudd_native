@@ -3215,16 +3215,20 @@ ddDagInt(
   DdNode * n)
 {
     int tval, eval;
-
+    //fprintf(stderr, "node %p,", n);
     if (Cudd_IsComplement(n->next)) {
-	return(0);
+        //fprintf(stderr, "P1 res 0\n");
+        return(0);
     }
     n->next = Cudd_Not(n->next);
     if (cuddIsConstant(n)) {
-	return(1);
+        //fprintf(stderr, "P2 res 1\n");
+        return(1);
     }
     tval = ddDagInt(cuddT(n));
     eval = ddDagInt(Cudd_Regular(cuddE(n)));
+    //fprintf(stderr, "P3 node %p, res 1+%d+%d\n", n, tval, eval);
+
     return(1 + tval + eval);
 
 } /* end of ddDagInt */
