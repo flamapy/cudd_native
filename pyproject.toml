@@ -20,7 +20,7 @@ classifiers = [
 Homepage = "https://github.com/flamapy/cudd_native"
 
 [project.optional-dependencies]
-test = ["pytest", "dd~=0.6.0"]
+test = ["pytest"]
 
 [tool.scikit-build]
 minimum-version = "0.10"
@@ -38,5 +38,5 @@ skip = "*-musllinux_i686 *-win32 *-manylinux_i686"
 test-extras = ["test"]
 test-command = "pytest {project}/tests -q"
 
-[tool.cibuildwheel.pyodide]
-build = "cp312-*"
+[tool.cibuildwheel.macos]
+environment = { MACOSX_DEPLOYMENT_TARGET = "10.15" }

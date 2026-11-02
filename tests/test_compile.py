@@ -1,4 +1,5 @@
 import itertools
+import sys
 import threading
 
 import pytest
@@ -102,6 +103,7 @@ def test_invalid_arguments():
         compile_bdd(["a"], ["a"], constraint_sort="unknown")
 
 
+@pytest.mark.skipif(sys.platform == "emscripten", reason="no threads in Pyodide")
 def test_threads():
     variables = [f"v{i}" for i in range(12)]
     expressions = [f"(v{i} -> v{i + 1})" for i in range(11)]

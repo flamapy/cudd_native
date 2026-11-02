@@ -1,0 +1,69 @@
+name: Wheels
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  native:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # x86_64 and aarch64 Linux, Intel and Apple Silicon macOS, Windows AMD64
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-13, macos-14, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pypa/cibuildwheel@v4.3.1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.os }}
+          path: ./wheelhouse/*.whl
+
+  pyodide:
+    # WebAssembly wheel for the flamapy IDE. The toolchain must match the IDE's vendored
+    # Pyodide (0.26.2: ABI pyodide_2024_0, CPython 3.12, emscripten 3.1.58), as in
+    # flamapy-ide/patches/pyunigen/README.md.
+    name: pyodide
+    runs-on: ubuntu-latest
+    env:
+      PYODIDE_VERSION: "0.26.2"
+      EMSCRIPTEN_VERSION: "3.1.58"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pyodide-build and the cross-build environment
+        run: |
+          pip install "pyodide-build==${PYODIDE_VERSION}" "wheel<0.46"
+          test "$(pyodide config get emscripten_version)" = "${EMSCRIPTEN_VERSION}"
+          pyodide xbuildenv install "${PYODIDE_VERSION}"
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ env.EMSCRIPTEN_VERSION }}
+      - name: Build
+        run: pyodide build
+      - name: Test in Pyodide
+        run: |
+          pyodide venv .venv-pyodide
+          .venv-pyodide/bin/pip install dist/*.whl pytest
+          .venv-pyodide/bin/python -m pytest tests -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-pyodide
+          path: dist/*.whl
+
+  sdist:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run build --sdist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz
