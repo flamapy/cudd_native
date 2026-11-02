@@ -1046,7 +1046,9 @@ ddGroupSifting(
         }
 	xindex = var[i].index;
     if (i % percent == 0) {
+#ifdef CUDD_PROGRESS
         fprintf(stderr, ".");
+#endif
     }
 	if (sifted[xindex] == 1) /* variable already sifted as part of group */
 	    continue;

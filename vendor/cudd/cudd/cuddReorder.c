@@ -478,7 +478,7 @@ Cudd_ShuffleHeap(
     for (i = 0; i < table->size; i++)
 	perm[permutation[i]] = i;
     if (!ddCheckPermuation(table,table->tree,perm,permutation)) {
-        printf("ddCheckPermuation failed\n");
+        (void) fprintf(table->err, "ddCheckPermuation failed\n");
 
 	FREE(perm);
 	return(0);
@@ -525,7 +525,7 @@ Cudd_MyShuffleHeap(
     for (i = 0; i < table->size; i++)
     perm[permutation[i]] = i;
     if (!ddCheckPermuation(table,table->tree,perm,permutation)) {
-        printf("ddCheckPermuation failed\n");
+        (void) fprintf(table->err, "ddCheckPermuation failed\n");
 
     FREE(perm);
     return(0);
@@ -796,7 +796,9 @@ cuddSiftingMinMax(
 	x = table->perm[var[i].index];
         //fprintf(stderr, "Reordering var %d, x %d, lower %d, upper %d, weird thing %d\n", var[i].index, x, lower, upper, table->subtables[x].bindVar);
         if (i % percent == 0) {
+#ifdef CUDD_PROGRESS
             fprintf(stderr, ".");
+#endif
         }
 	if (x < lower || x > upper || table->subtables[x].bindVar == 1)
 	    continue;
@@ -2446,22 +2448,22 @@ ddCheckPermuation(
     }
     size = maxLevel - minLevel + 1;
     if (size != treenode->size) {
-        printf("minLevel %d, maxLevel %d\n", minLevel, maxLevel);
-        printf("0 Error root size %d treenode %p, low %d, size %d\n", size,
+        (void) fprintf(table->err, "minLevel %d, maxLevel %d\n", minLevel, maxLevel);
+        (void) fprintf(table->err, "0 Error root size %d treenode %p, low %d, size %d\n", size,
                treenode, treenode->low, treenode->size);
 	return(0);
     }
 
     if (treenode->child != NULL) {
         if (!ddCheckPermuation(table, treenode->child, perm, invperm)) {
-            printf("1 Error child, treenode %p, low %d, size %d\n",
+            (void) fprintf(table->err, "1 Error child, treenode %p, low %d, size %d\n",
                    treenode, treenode->low, treenode->size);
 	    return(0);
         }
     }
     if (treenode->younger != NULL) {
         if (!ddCheckPermuation(table, treenode->younger, perm, invperm)) {
-            printf("2 Error younger , treenode %p, low %d, size %d\n",
+            (void) fprintf(table->err, "2 Error younger , treenode %p, low %d, size %d\n",
                    treenode, treenode->low, treenode->size);
 	    return(0);
         }
