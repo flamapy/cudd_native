@@ -1,4 +1,20 @@
-/*
+/**
+  @file 
+
+  @ingroup cudd
+
+  @brief %BDD ITE function and satellites.
+
+  @author Fabio Somenzi
+
+  @copyright@parblock
+  Copyright (c) 1995-2015, Regents of the University of Colorado
+
+  All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions
+  are met:
 
   Redistributions of source code must retain the above copyright
   notice, this list of conditions and the following disclaimer.
