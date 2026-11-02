@@ -11,19 +11,7 @@
 
 #include <string>
 
-#ifdef __MACH__
-#include <mach/clock.h>
-#include <mach/mach.h>
-#endif
-
-#ifndef _WINDOWS_
-#include <sys/time.h>
-#include <sys/resource.h>
-#else
-#include <Windows.h>
 #include <ctime>
-#include <iostream>
-#endif
 
 
 std::string showtime(long ttime);

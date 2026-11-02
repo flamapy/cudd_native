@@ -7,6 +7,8 @@
 //
 
 #include "mytime.hpp"
+
+#include <chrono>
 #include <sstream>
 #include <iomanip>
 
@@ -38,40 +40,13 @@ std::string showtime(long ttime) {
     return ost.str();
 }
 
-#ifndef _WINDOWS_
+// Wall-clock time in milliseconds, only used to measure intervals (std::chrono works
+// on every platform, Windows and WebAssembly included).
 double get_cpu_time()
 {
-    //return (double)clock()/(double)(CLOCKS_PER_SEC);
-    double res;
-    //struct rusage usage;
-    struct timespec mySpec;
-#ifdef __MACH__ // OS X does not have clock_gettime, use clock_get_time
-    clock_serv_t cclock = 0;
-    mach_timespec_t mts;
-    host_get_clock_service(mach_host_self(), CALENDAR_CLOCK, &cclock);
-    clock_get_time(cclock, &mts);
-    mach_port_deallocate(mach_task_self(), cclock);
-    mySpec.tv_sec = mts.tv_sec;
-    mySpec.tv_nsec = mts.tv_nsec;
-#else 
-    //clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &mySpec);
-    clock_gettime(CLOCK_REALTIME, &mySpec);
-#endif
-    //cerr << "mySpec.tv_sec " << mySpec.tv_sec << " and mySpec.tv_nsec " << mySpec.tv_nsec              << endl;
-    return mySpec.tv_sec * 1000.0 + mySpec.tv_nsec*0.000001;
-    //getrusage(RUSAGE_SELF, &usage);
-    
-    //res = usage.ru_utime.tv_usec + usage.ru_stime.tv_usec;   //res *= 0.000001;
-    //res += usage.ru_utime.tv_sec + usage.ru_stime.tv_sec;
-    
-    return 1000.0*res;
+    using namespace std::chrono;
+    return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
 }
-#else
-double get_cpu_time()
-{
-    return clock();
-}
-#endif
 
 std::string get_timestamp()
 {

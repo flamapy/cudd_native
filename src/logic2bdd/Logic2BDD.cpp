@@ -64,7 +64,7 @@ void usage() {
 }
 int main(int argc, char *argv[])
 {
-    long start = get_cpu_time();
+    double start = get_cpu_time();
     if (argc < 3) {
         usage();
         exit(-1);
@@ -251,7 +251,7 @@ int main(int argc, char *argv[])
         trans.buildBDD();
     
     synConst::delConst();
-    long end = get_cpu_time();
+    double end = get_cpu_time();
     std::cout << "Time: " << showtime(end - start) << " ("
               << (end - start) << " ms)" << std::endl;
 

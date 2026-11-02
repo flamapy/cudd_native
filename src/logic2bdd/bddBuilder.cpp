@@ -31,7 +31,7 @@ void bddBuilder::build() {
     if (!appliedExpFilename.empty())   remove(appliedExpFilename.c_str());
     if (!unappliedExpFilename.empty()) remove(unappliedExpFilename.c_str());
 
-    long beginning = get_cpu_time();
+    double beginning = get_cpu_time();
     int  lastNodes = adapter->nodecount();
     writeNameOrder(adapter->giveOrder());
     int pos = 0;
@@ -48,7 +48,7 @@ void bddBuilder::build() {
     unsigned int  min         = std::numeric_limits<int>::max();
     int  minCounter  = 0;
     while (counter < consList.size()) {
-        long start = get_cpu_time();
+        double start = get_cpu_time();
         myOrder->reorderConstraints(consList.begin()+counter,
                                     consList.end(),
                                     lastReorder || componentChanges);
