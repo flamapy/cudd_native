@@ -20,7 +20,9 @@
 #include <limits>
 #include <cuddObj.hh>
 #include <cudd.h>
+#ifndef L2B_NO_DDDMP
 #include <dddmp.h>
+#endif
 #include <iomanip>
 #include <list>
 #include <map>
@@ -119,6 +121,8 @@ class cuddAdapter {
     const   unsigned int                 nodecount(const std::string& s);
     void                        saveBDD(const std::string& base,
                                         const std::string &suffix);
+    // The BDD in DDDMP text format, written through a temporary file.
+    std::string                 saveBDDToString(const std::string& name);
     void                        saveBDDArray(const std::string& base,
                                              const std::string &suffix);
     void                        saveBDD(const std::string& id,

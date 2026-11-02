@@ -24,6 +24,21 @@ void    Transform::readVars(std::string varFile) {
         variables.push_back(temp);
 }
 
+void    Transform::setVariables(const std::vector<std::string>& vars) {
+    variables = vars;
+}
+
+void    Transform::readExpString(const std::string& expressions) {
+    kconf::synExpDriver driver;
+    driver.parse_string(expressions);
+    expList  = driver.getConstraints();
+    for(int x = 0; x < variables.size(); x++) {
+        var2pos.push_back(x);
+        pos2var.push_back(x);
+        varMap[variables.at(x)] = x;
+    }
+}
+
 void    Transform::readExp(std::string expFile) {
     // We parse the expression file
     kconf::synExpDriver driver;
@@ -200,7 +215,33 @@ void Transform::buildBDD() {
     delete adapter;
 };
 
+std::string Transform::buildBDDToString() {
+    setUpAdapter(verbose);
+    constraintSorter* cs = newCnstOrder(constReorder, expList);
+    myBuilder.setConstraintSorter(cs);
+    configureBuilder(myBuilder);
+    myBuilder.setConsList(expList);
+    std::string result;
+    try {
+        myBuilder.build();
+        result = adapter->saveBDDToString(suffix == "" ? "logic2bdd" : suffix);
+    }
+    catch (...) {
+        delete adapter;
+        adapter = NULL;
+        throw;
+    }
+    delete adapter;
+    adapter = NULL;
+    return result;
+}
+
 void Transform::setFileNames() {
+    if (!writeFiles) {
+        varfilename = statsfile = tempBDDName = "";
+        appliedExpFilename = unappliedExpFilename = "";
+        return;
+    }
     if (suffix == "") {
         varfilename          = base + ".reorder";
         statsfile            = base + ".data";
@@ -248,7 +289,7 @@ void Transform::prepareContinueBuilding() {
 void Transform::setUpAdapter(bool xverbose) {
     verbose = xverbose;
     setFileNames();
-    adapter = new cuddAdapter(0, cacheMultiplier);
+    adapter = new cuddAdapter(maxMemory, cacheMultiplier);
     if (dynamic_components)
         adapter->useComponents(var2pos, pos2var);
     else

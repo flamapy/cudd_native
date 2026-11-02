@@ -10,6 +10,7 @@
 
 #include "cuddAdapter.hpp"
 #include "l2bError.hpp"
+#include "dddmpText.hpp"
 #include "cuddInt.h"
 //#include "cuddAlgo.hpp"
 
@@ -946,6 +947,7 @@ void cuddAdapter::readVarsAndComps(const std::string& filename) {
     pcomp = new OneComponent(numVars);
 }
 
+#ifndef L2B_NO_DDDMP
 cudd::BDD   cuddAdapter::auxReadBDD(const std::string& base,
                                     const std::string &suffix)
 {
@@ -1159,6 +1161,32 @@ void    cuddAdapter::saveBDD(const std::string& id,
                        (char*)filename.c_str(),
                        fp);
     return;
+}
+
+#else  // L2B_NO_DDDMP: the dddmp package is not compiled in.
+
+static void noDddmp() {
+    throw std::logic_error("Logic2BDD was built without dddmp: reading or writing "
+                           "BDD files is not available");
+}
+cudd::BDD cuddAdapter::auxReadBDD(const std::string&, const std::string&) {
+    noDddmp();
+    return theBDD;
+}
+void cuddAdapter::readBDD(const std::string&, const std::string&, const std::string&) {
+    noDddmp();
+}
+void cuddAdapter::readBDD(const std::string&, const std::string&) { noDddmp(); }
+void cuddAdapter::saveBDD(const std::string&, const std::string&) { noDddmp(); }
+void cuddAdapter::saveBDDArray(const std::string&, const std::string&) { noDddmp(); }
+void cuddAdapter::saveBDD(const std::string&, const std::string&, const std::string&) {
+    noDddmp();
+}
+#endif  // L2B_NO_DDDMP
+
+std::string cuddAdapter::saveBDDToString(const std::string& name) {
+    // Written without the dddmp package (see dddmpText.hpp).
+    return writeDddmpText(mgr.getManager(), theBDD.getNode(), inVars, name);
 }
 
 bool     cuddAdapter::sameBDD(const std::string& s1,

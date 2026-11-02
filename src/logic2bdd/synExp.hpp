@@ -182,6 +182,8 @@ class synExp {
     void                               setLCA(int x);
     void                               thisOneIsProcessed();
     static void                        numVars(int s);
+    // Clears the occurrence counters shared by all expressions (library use).
+    static void                        resetCounters();
     virtual vint                       toDimacs(String2Int& theMap);
     std::list<synExp *>                Tseitin(int& varnum);
     std::list<synExp*>                 Tseitin_rec(synExp* e, int& varnum);

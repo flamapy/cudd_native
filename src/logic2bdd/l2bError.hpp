@@ -19,6 +19,12 @@ public:
     explicit L2BError(const std::string& what) : std::runtime_error(what) {}
 };
 
+// The constraints are contradictory (found while simplifying them): the BDD is false.
+class L2BUnsatisfiable : public L2BError {
+public:
+    explicit L2BUnsatisfiable(const std::string& what) : L2BError(what) {}
+};
+
 [[noreturn]] inline void l2bFail(const char* file, int line) {
     std::string name(file);
     std::string::size_type slash = name.find_last_of("/\\");

@@ -332,6 +332,11 @@ void synExp::thisOneIsProcessed() {
     return;
 }
 
+void synExp::resetCounters() {
+    ocSoFar.clear();
+    weights.clear();
+}
+
 void synExp::numVars(int s) {
     ocSoFar.resize(s);
     weights.resize(s);

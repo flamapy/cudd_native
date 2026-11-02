@@ -3,6 +3,9 @@ project(cudd_native LANGUAGES C CXX)
 
 option(CUDD_NATIVE_BUILD_CLI "Build the logic2bdd command-line tool" ON)
 option(CUDD_NATIVE_BUILD_PYTHON "Build the Python extension module" OFF)
+# dddmp (Politecnico di Torino) is not under an open-source license: it is only needed by
+# the command-line tool to read and write BDD files, and is left out of the wheels.
+option(CUDD_NATIVE_WITH_DDDMP "Compile the dddmp package (BDD files in the CLI)" ON)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
@@ -44,7 +47,11 @@ configure_file(cmake/config.h.in ${CMAKE_CURRENT_BINARY_DIR}/config/config.h)
 set(CUDD_DIR ${CMAKE_CURRENT_SOURCE_DIR}/vendor/cudd)
 file(GLOB CUDD_SOURCES
   ${CUDD_DIR}/cudd/*.c ${CUDD_DIR}/mtr/*.c ${CUDD_DIR}/st/*.c ${CUDD_DIR}/util/*.c
-  ${CUDD_DIR}/epd/*.c ${CUDD_DIR}/dddmp/*.c)
+  ${CUDD_DIR}/epd/*.c)
+if(CUDD_NATIVE_WITH_DDDMP)
+  file(GLOB DDDMP_SOURCES ${CUDD_DIR}/dddmp/*.c)
+  list(APPEND CUDD_SOURCES ${DDDMP_SOURCES})
+endif()
 list(FILTER CUDD_SOURCES EXCLUDE REGEX "/test[a-z]*\\.c$")
 # Process-management helpers that CUDD itself does not use and that need POSIX.
 list(FILTER CUDD_SOURCES EXCLUDE REGEX "/util/(pipefork|cpu_stats)\\.c$")
@@ -71,8 +78,20 @@ list(FILTER L2B_SOURCES EXCLUDE REGEX "/Logic2BDD\\.cpp$")
 add_library(logic2bdd_core STATIC ${L2B_SOURCES})
 target_include_directories(logic2bdd_core PUBLIC ${L2B_DIR} ${L2B_DIR}/generated)
 target_link_libraries(logic2bdd_core PUBLIC cudd)
+if(NOT CUDD_NATIVE_WITH_DDDMP)
+  target_compile_definitions(logic2bdd_core PUBLIC L2B_NO_DDDMP)
+endif()
 
 if(CUDD_NATIVE_BUILD_CLI)
   add_executable(logic2bdd ${L2B_DIR}/Logic2BDD.cpp)
   target_link_libraries(logic2bdd PRIVATE logic2bdd_core)
+endif()
+
+# --- Python extension (flamapy_cudd._core) --------------------------------------------
+if(CUDD_NATIVE_BUILD_PYTHON)
+  find_package(Python REQUIRED COMPONENTS Interpreter Development.Module)
+  find_package(pybind11 CONFIG REQUIRED)
+  pybind11_add_module(_core MODULE src/python/module.cpp)
+  target_link_libraries(_core PRIVATE logic2bdd_core)
+  install(TARGETS _core LIBRARY DESTINATION flamapy_cudd)
 endif()

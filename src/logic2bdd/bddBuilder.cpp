@@ -25,10 +25,11 @@ void bddBuilder::build() {
     int  nreorder         = 0;
     int  constLastReorder = 0;
     bool componentChanges = false;
-    varFile.open(varFileName);
-    statsFile.open(statsFileName);
-    remove(appliedExpFilename.c_str());
-    remove(unappliedExpFilename.c_str());
+    // Empty file names (library use) disable the corresponding output.
+    if (!varFileName.empty())          varFile.open(varFileName);
+    if (!statsFileName.empty())        statsFile.open(statsFileName);
+    if (!appliedExpFilename.empty())   remove(appliedExpFilename.c_str());
+    if (!unappliedExpFilename.empty()) remove(unappliedExpFilename.c_str());
 
     long beginning = get_cpu_time();
     int  lastNodes = adapter->nodecount();
@@ -160,7 +161,7 @@ void bddBuilder::build() {
         pconst->thisOneIsProcessed();
         counter++;
     }
-    remove(unappliedExpFilename.c_str());
+    if (!unappliedExpFilename.empty()) remove(unappliedExpFilename.c_str());
     // Destroy the expressions
     for(auto p : consList)
         p->destroy();
@@ -315,7 +316,8 @@ bool bddBuilder::isAlmostReorderTime(int lastNodes, int nn, double inflation) {
 void bddBuilder::reorderProtocol(std::vector<synExp*>::iterator itl) {
     //showVarsPositions(*itl);
     // Write the BDD to a file
-    adapter->saveBDD(tempBDDName, "");
+    if (!tempBDDName.empty())
+        adapter->saveBDD(tempBDDName, "");
     //writeApplied(itl);
     // Write the constraint not yet applied
     //std::ofstream unapplied(unappliedExpFilename);
@@ -332,12 +334,14 @@ void bddBuilder::reorderProtocol(std::vector<synExp*>::iterator itl) {
 }
 
 void bddBuilder::writeUnApplied(std::vector<synExp*>::iterator itl) {
+    if (unappliedExpFilename.empty()) return;
     std::ofstream unapplied(unappliedExpFilename);
     while (itl != consList.end())
         unapplied << *itl++ << std::endl;
     unapplied.close();
 }
 void bddBuilder::writeApplied() {
+    if (appliedExpFilename.empty()) return;
     // If file does not exist
     std::ifstream f(appliedExpFilename);
     if (!f.good()){

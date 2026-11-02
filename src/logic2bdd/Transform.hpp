@@ -88,6 +88,8 @@ private:
     int                             lineLength        = 60;
     int                             maxNodes          = std::numeric_limits<int>::max();
     double                          cacheMultiplier   = 1;
+    // Memory limit for CUDD in bytes; 0 lets CUDD choose (see util/datalimit.c).
+    double                          maxMemory         = 0;
 
     int                             slidingWindow;
     std::vector<std::string>        reorderMethod;
@@ -102,6 +104,11 @@ private:
     void    varsAndExp(std::vector<std::string>& vars, std::vector<synExp*>& exps);
     void    readVars(std::string varFile);
     void    readExp(std::string expFile);
+    // Library use: variables and expressions given in memory instead of files.
+    void    setVariables(const std::vector<std::string>& vars);
+    void    readExpString(const std::string& expressions);
+    // Builds the BDD and returns it in DDDMP text format (instead of writing a file).
+    std::string buildBDDToString();
   
     void treatVarsAndConstraints();
 
@@ -112,6 +119,9 @@ private:
                      int c);
     bool reorder = true;
     bool verbose = true;
+    // When false, no auxiliary files (.reorder, .data, .temp, .applied, .unapplied)
+    // are written, and the BDD is not dumped to disk at every reordering.
+    bool writeFiles = true;
 
     // Process default statements
     

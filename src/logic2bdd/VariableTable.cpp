@@ -14,6 +14,13 @@ std::unordered_set<synExp*>                                         VariableTabl
 std::unordered_map<std::string, std::unordered_set<synExp*>>        VariableTable::positive;
 std::unordered_map<std::string, std::unordered_set<synExp*>>        VariableTable::negative;
 
+void         VariableTable::reset() {
+    destroyTable();
+    theMap.clear();
+    positive.clear();
+    negative.clear();
+}
+
 bool         VariableTable::isDefined(const std::string& var) {
     return theMap.find(var) != theMap.end();
 }

@@ -23,6 +23,8 @@ public:
     static void         setValue(const std::string& variable,
                                  synExp* value);
     static void         destroyTable();
+    // Empties every table (library use: one build after another in a process).
+    static void         reset();
     static std::unordered_set<std::string> getVariables();
     static bool         isDefined(const std::string& var);
     

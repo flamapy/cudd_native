@@ -32,7 +32,7 @@ int simplifySymbol(const std::string& sn, synExp* value) {
 #ifdef _DEBUG_
             std::cout << "Var " << std::setw(70) << sn << " is true and false " << std::endl;
 #endif
-            L2B_FAIL();
+            throw L2BUnsatisfiable("Variable " + sn + " must be both true and false");
         }
     }
     return numchanges;
