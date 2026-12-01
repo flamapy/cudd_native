@@ -50,7 +50,8 @@ is attached to each GitHub release.
   (see Building).
 - `src/logic2bdd`: Logic2BDD, the library API (`api.hpp`), a DDDMP text writer that only
   uses CUDD's public API (`dddmpText.hpp`) and the generated parser (`generated/`;
-  regenerate it with Bison ≥ 3 and flex when the grammar changes).
+  regenerate it with Bison ≥ 3 and flex when the grammar changes, and keep the MSVC
+  `ssize_t` typedef in `generated/FlexLexer.h`).
 - `src/python`, `python/flamapy_cudd`: the Python extension.
 
 ## Building

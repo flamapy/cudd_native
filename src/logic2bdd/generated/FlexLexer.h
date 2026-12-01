@@ -50,6 +50,12 @@
 
 #include <iostream>
 
+// ssize_t is POSIX: MSVC does not define it. Same type as Python's pyconfig.h uses there.
+#if defined(_MSC_VER) && !defined(__MINGW32__)
+#include <cstddef>
+typedef std::ptrdiff_t ssize_t;
+#endif
+
 extern "C++" {
 
 struct yy_buffer_state;
