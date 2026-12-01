@@ -1,10 +1,71 @@
-flamapy-cudd bundles software under several licenses.
+flamapy-cudd is distributed under the BSD 3-Clause License. It bundles the
+components below, each with its copyright notice; all of them are BSD-licensed.
 
 ==============================================================================
-Logic2BDD (src/logic2bdd) — Copyright (c) 2013-2026 David Fernández-Amorós (UNED)
+Logic2BDD (src/logic2bdd) and the changes to CUDD in vendor/cudd
+Copyright (c) 2013-2026 David Fernández-Amorós (UNED)
 ==============================================================================
 
-TODO: license text agreed with the author (to be filled in before any release).
+The author licensed Logic2BDD and his changes to CUDD under the BSD 3-Clause
+License on 2026-12-01. The "All rights reserved" lines in the headers of these
+files predate that licence and are superseded by it.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+==============================================================================
+Build, library API, DDDMP writer and Python bindings (CMakeLists.txt, cmake/,
+src/logic2bdd/api.*, src/logic2bdd/dddmpText.*, src/logic2bdd/l2bError.hpp,
+src/python, python/flamapy_cudd)
+Copyright (c) 2026 The flamapy authors
+==============================================================================
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+   list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its
+   contributors may be used to endorse or promote products derived from
+   this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
 CUDD (vendor/cudd: cudd, cplusplus, epd, mtr, st, util)
@@ -41,19 +102,6 @@ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
 LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN
 ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
-
-==============================================================================
-dddmp (vendor/cudd/dddmp) — NOT compiled into the Python extension
-==============================================================================
-
-Copyright (c) 2002 by Politecnico di Torino.
-All Rights Reserved. This software is for educational purposes only.
-Permission is given to academic institutions to use, copy, and modify
-this software and its documentation provided that this introductory
-message is not removed, that this software and its documentation is
-used for the institutions' internal research and educational purposes,
-and that no monies are exchanged. No guarantee is expressed or implied
-by the distribution of this code.
 
 ==============================================================================
 FlexLexer.h (src/logic2bdd/generated/FlexLexer.h)
