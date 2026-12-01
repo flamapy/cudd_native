@@ -11,11 +11,12 @@ jobs:
   native:
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         # x86_64 and aarch64 Linux, Intel and Apple Silicon macOS, Windows AMD64
-        os: [ubuntu-latest, ubuntu-24.04-arm, macos-13, macos-14, windows-latest]
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-15-intel, macos-15, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: pypa/cibuildwheel@v4.3.1
@@ -30,6 +31,7 @@ jobs:
     # flamapy-ide/patches/pyunigen/README.md.
     name: pyodide
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       PYODIDE_VERSION: "0.26.2"
       EMSCRIPTEN_VERSION: "3.1.58"
@@ -49,10 +51,13 @@ jobs:
       - name: Build
         run: pyodide build
       - name: Test in Pyodide
+        # Only the wheel goes into the Pyodide venv: installing pytest there pulls a
+        # `packaging` that clashes with the one Pyodide preloads, and Pyodide fails to start.
+        # The smoke test checks the function on a feature-model group by brute force.
         run: |
           pyodide venv .venv-pyodide
-          .venv-pyodide/bin/pip install dist/*.whl pytest
-          .venv-pyodide/bin/python -m pytest tests -q
+          .venv-pyodide/bin/pip install dist/*.whl
+          .venv-pyodide/bin/python tests/smoke.py
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-pyodide
@@ -60,10 +65,51 @@ jobs:
 
   sdist:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: pipx run build --sdist
+      - name: Check that dddmp is not distributed
+        run: "! tar tzf dist/*.tar.gz | grep -q '/dddmp/'"
       - uses: actions/upload-artifact@v4
         with:
           name: sdist
           path: dist/*.tar.gz
+
+  pypi:
+    # Tags only. PyPI trusted publishing: the project must have this repository, this
+    # workflow (wheels.yml) and the `pypi` environment as its trusted publisher.
+    # PyPI does not take Pyodide wheels; those go to the GitHub release.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [native, pyodide, sdist]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/flamapy-cudd/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Keep the PyPI files only
+        run: rm -f dist/*pyodide*.whl dist/*wasm32*.whl && ls dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          prerelease: ${{ contains(github.ref_name, 'dev') || contains(github.ref_name, 'rc') }}
+          generate_release_notes: true

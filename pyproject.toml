@@ -42,7 +42,7 @@ CUDD_NATIVE_BUILD_CLI = "OFF"
 CUDD_NATIVE_WITH_DDDMP = "OFF"
 
 [tool.cibuildwheel]
-build = "cp39-* cp310-* cp311-* cp312-* cp313-*"
+build = "cp39-* cp310-* cp311-* cp312-* cp313-* cp314-*"
 skip = "*-musllinux_i686 *-win32 *-manylinux_i686"
 test-extras = ["test"]
 test-command = "pytest {project}/tests -q"
