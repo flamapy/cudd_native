@@ -26,7 +26,12 @@ foreach(header assert.h float.h inttypes.h limits.h math.h stddef.h stdint.h std
   string(REGEX REPLACE "[/.]" "_" var "${var}")
   check_include_file("${header}" ${var})
 endforeach()
-set(CMAKE_REQUIRED_LIBRARIES m)
+# libm only exists on Unix-like systems; MSVC has the math functions in its C runtime, and
+# requiring m there makes every check below fail to link.
+find_library(MATH_LIBRARY m)
+if(MATH_LIBRARY)
+  set(CMAKE_REQUIRED_LIBRARIES ${MATH_LIBRARY})
+endif()
 check_symbol_exists(getrlimit "sys/resource.h" HAVE_GETRLIMIT)
 check_symbol_exists(getrusage "sys/resource.h" HAVE_GETRUSAGE)
 check_symbol_exists(sysconf "unistd.h" HAVE_SYSCONF)
@@ -37,6 +42,10 @@ check_symbol_exists(sqrt "math.h" HAVE_SQRT)
 check_symbol_exists(strchr "string.h" HAVE_STRCHR)
 check_symbol_exists(strstr "string.h" HAVE_STRSTR)
 unset(CMAKE_REQUIRED_LIBRARIES)
+if(MSVC)
+  # The C runtime always has powl; CUDD's fallback would clash with its declaration.
+  set(HAVE_POWL 1)
+endif()
 check_type_size(int SIZEOF_INT)
 check_type_size(long SIZEOF_LONG)
 check_type_size("long double" SIZEOF_LONG_DOUBLE)
@@ -60,7 +69,6 @@ target_include_directories(cudd PUBLIC
   ${CMAKE_CURRENT_BINARY_DIR}/config
   ${CUDD_DIR}/cudd ${CUDD_DIR}/mtr ${CUDD_DIR}/st ${CUDD_DIR}/util ${CUDD_DIR}/epd
   ${CUDD_DIR}/dddmp ${CUDD_DIR}/cplusplus)
-find_library(MATH_LIBRARY m)
 if(MATH_LIBRARY)
   target_link_libraries(cudd PUBLIC ${MATH_LIBRARY})
 endif()
