@@ -3,9 +3,11 @@ project(cudd_native LANGUAGES C CXX)
 
 option(CUDD_NATIVE_BUILD_CLI "Build the logic2bdd command-line tool" ON)
 option(CUDD_NATIVE_BUILD_PYTHON "Build the Python extension module" OFF)
-# dddmp (Politecnico di Torino) is not under an open-source license: it is only needed by
-# the command-line tool to read and write BDD files, and is left out of the wheels.
-option(CUDD_NATIVE_WITH_DDDMP "Compile the dddmp package (BDD files in the CLI)" ON)
+# dddmp (Politecnico di Torino) is not under an open-source license, so it is not part of
+# this repository. Only the command-line tool needs it (-in/-out BDD files); to build it
+# with dddmp, point CUDD_NATIVE_DDDMP_DIR at the dddmp directory of the CUDD 3.0.0 sources.
+option(CUDD_NATIVE_WITH_DDDMP "Compile the dddmp package (BDD files in the CLI)" OFF)
+set(CUDD_NATIVE_DDDMP_DIR "" CACHE PATH "dddmp sources, for CUDD_NATIVE_WITH_DDDMP")
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
@@ -58,7 +60,11 @@ file(GLOB CUDD_SOURCES
   ${CUDD_DIR}/cudd/*.c ${CUDD_DIR}/mtr/*.c ${CUDD_DIR}/st/*.c ${CUDD_DIR}/util/*.c
   ${CUDD_DIR}/epd/*.c)
 if(CUDD_NATIVE_WITH_DDDMP)
-  file(GLOB DDDMP_SOURCES ${CUDD_DIR}/dddmp/*.c)
+  if(NOT EXISTS "${CUDD_NATIVE_DDDMP_DIR}/dddmp.h")
+    message(FATAL_ERROR "CUDD_NATIVE_WITH_DDDMP needs CUDD_NATIVE_DDDMP_DIR: the dddmp "
+                        "directory of the CUDD 3.0.0 sources (not included here).")
+  endif()
+  file(GLOB DDDMP_SOURCES ${CUDD_NATIVE_DDDMP_DIR}/*.c)
   list(APPEND CUDD_SOURCES ${DDDMP_SOURCES})
 endif()
 list(FILTER CUDD_SOURCES EXCLUDE REGEX "/test[a-z]*\\.c$")
@@ -68,7 +74,10 @@ add_library(cudd STATIC ${CUDD_SOURCES} ${CUDD_DIR}/cplusplus/cuddObj.cc)
 target_include_directories(cudd PUBLIC
   ${CMAKE_CURRENT_BINARY_DIR}/config
   ${CUDD_DIR}/cudd ${CUDD_DIR}/mtr ${CUDD_DIR}/st ${CUDD_DIR}/util ${CUDD_DIR}/epd
-  ${CUDD_DIR}/dddmp ${CUDD_DIR}/cplusplus)
+  ${CUDD_DIR}/cplusplus)
+if(CUDD_NATIVE_WITH_DDDMP)
+  target_include_directories(cudd PUBLIC ${CUDD_NATIVE_DDDMP_DIR})
+endif()
 if(MATH_LIBRARY)
   target_link_libraries(cudd PUBLIC ${MATH_LIBRARY})
 endif()
