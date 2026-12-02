@@ -11,6 +11,7 @@
 #include "cuddAdapter.hpp"
 #include "l2bError.hpp"
 #include "dddmpText.hpp"
+#include <stdexcept>
 #include "cuddInt.h"
 //#include "cuddAlgo.hpp"
 
@@ -1165,22 +1166,38 @@ void    cuddAdapter::saveBDD(const std::string& id,
 
 #else  // L2B_NO_DDDMP: the dddmp package is not compiled in.
 
-static void noDddmp() {
-    throw std::logic_error("Logic2BDD was built without dddmp: reading or writing "
-                           "BDD files is not available");
+// Without dddmp, single BDDs are written with our own DDDMP text writer (dddmpText.hpp), to
+// the same files as with dddmp: the result and the checkpoints the command-line tool writes
+// before each reordering. Reading BDD files and writing arrays of BDDs still need dddmp.
+static void noDddmp(const char* what) {
+    throw std::logic_error(std::string("Logic2BDD was built without dddmp: ") + what +
+                           " is not available");
+}
+static void writeTextFile(const std::string& filename, const std::string& text) {
+    std::ofstream out(filename.c_str());
+    out << text;
+    if (!out)
+        throw std::runtime_error("Couldn't write file " + filename);
 }
 cudd::BDD cuddAdapter::auxReadBDD(const std::string&, const std::string&) {
-    noDddmp();
+    noDddmp("reading BDD files");
     return theBDD;
 }
 void cuddAdapter::readBDD(const std::string&, const std::string&, const std::string&) {
-    noDddmp();
+    noDddmp("reading BDD files");
 }
-void cuddAdapter::readBDD(const std::string&, const std::string&) { noDddmp(); }
-void cuddAdapter::saveBDD(const std::string&, const std::string&) { noDddmp(); }
-void cuddAdapter::saveBDDArray(const std::string&, const std::string&) { noDddmp(); }
-void cuddAdapter::saveBDD(const std::string&, const std::string&, const std::string&) {
-    noDddmp();
+void cuddAdapter::readBDD(const std::string&, const std::string&) { noDddmp("reading BDD files"); }
+void cuddAdapter::saveBDD(const std::string& base, const std::string&) {
+    writeTextFile(base, writeDddmpText(mgr.getManager(), theBDD.getNode(), inVars, base));
+}
+void cuddAdapter::saveBDDArray(const std::string&, const std::string&) {
+    noDddmp("writing arrays of BDDs");
+}
+void cuddAdapter::saveBDD(const std::string& id, const std::string& base,
+                          const std::string& suffix) {
+    std::string filename = suffix == "" ? base + ".dddmp" : base + "-" + suffix + ".dddmp";
+    std::cerr << "Writing to file " << filename << std::endl;
+    writeTextFile(filename, writeDddmpText(mgr.getManager(), storage[id].getNode(), inVars, base));
 }
 #endif  // L2B_NO_DDDMP
 

@@ -61,9 +61,10 @@ pip install .                                # the Python extension (scikit-buil
 cmake -S . -B build && cmake --build build   # the logic2bdd command-line tool
 ```
 
-The command-line tool reads and writes BDD files (`-in`, `-out`) only when it is built with
-dddmp, which is not open source and is not part of this repository. Point the build at the
-`dddmp` directory of the CUDD 3.0.0 sources to enable it:
+The command-line tool writes BDDs (`-out` and its checkpoints) in DDDMP text format with
+the same writer as the Python extension. Reading a BDD file (`-continue`) and building many
+BDDs at once (`-manybdds`) need dddmp, which is not open source and is not part of this repository. Point
+the build at the `dddmp` directory of the CUDD 3.0.0 sources to enable them:
 
 ```bash
 cmake -S . -B build -DCUDD_NATIVE_WITH_DDDMP=ON -DCUDD_NATIVE_DDDMP_DIR=/path/to/cudd-3.0.0/dddmp

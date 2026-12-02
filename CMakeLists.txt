@@ -4,9 +4,10 @@ project(cudd_native LANGUAGES C CXX)
 option(CUDD_NATIVE_BUILD_CLI "Build the logic2bdd command-line tool" ON)
 option(CUDD_NATIVE_BUILD_PYTHON "Build the Python extension module" OFF)
 # dddmp (Politecnico di Torino) is not under an open-source license, so it is not part of
-# this repository. Only the command-line tool needs it (-in/-out BDD files); to build it
-# with dddmp, point CUDD_NATIVE_DDDMP_DIR at the dddmp directory of the CUDD 3.0.0 sources.
-option(CUDD_NATIVE_WITH_DDDMP "Compile the dddmp package (BDD files in the CLI)" OFF)
+# this repository. Without it the command-line tool writes BDDs with our own DDDMP writer;
+# only reading BDD files (-continue) and building many BDDs (-manybdds) need dddmp. To build with
+# it, point CUDD_NATIVE_DDDMP_DIR at the dddmp directory of the CUDD 3.0.0 sources.
+option(CUDD_NATIVE_WITH_DDDMP "Compile the dddmp package (reading BDD files in the CLI)" OFF)
 set(CUDD_NATIVE_DDDMP_DIR "" CACHE PATH "dddmp sources, for CUDD_NATIVE_WITH_DDDMP")
 
 set(CMAKE_C_STANDARD 11)
