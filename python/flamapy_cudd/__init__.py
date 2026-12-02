@@ -21,7 +21,7 @@ from flamapy_cudd._core import Logic2BDDError
 from flamapy_cudd._core import compile as _compile
 
 __all__ = ["CONSTRAINT_SORTS", "Logic2BDDError", "compile_bdd"]
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 CONSTRAINT_SORTS = ("none", "minspan", "minimax", "remember", "smartspan")
 

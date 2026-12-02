@@ -5,7 +5,7 @@ type: software
 license: BSD-3-Clause
 repository-code: "https://github.com/flamapy/cudd_native"
 url: "https://flamapy.org"
-version: 0.1.0
+version: 0.1.1
 authors:
   - family-names: "Fernández-Amorós"
     given-names: "David"
