@@ -4,6 +4,7 @@ name: Wheels
 # on develop publishes a pre-release and a vX.Y.Z tag on main the stable release, to PyPI
 # (PYPI_API_TOKEN) and as a GitHub release. flamapy-cudd has its own version line and no
 # flamapy dependencies, so there is nothing to wait for on PyPI before the upload.
+# A manual run on a tag (gh workflow run wheels.yml --ref vX.Y.Z) releases it too.
 on:
   push:
     branches: [main, develop]
