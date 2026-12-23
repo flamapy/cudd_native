@@ -1322,7 +1322,7 @@ synExp *makeXOR(vSynExp& v) {
             itv++;
     }
     if (v.size() == 0)
-        return synTrue;
+        return synFalse;
     
     if (v.size() == 1) {
         synExp *res = v[0];

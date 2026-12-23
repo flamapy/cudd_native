@@ -469,8 +469,9 @@ bool eval_recur(synExp*& exp, TableExp& tab) {
                 exp = newParms[0];
                 return true;
             }
-            if (evaluated.size() == 0) {
-                exp = synTrue;
+            // If all are false, it is not possible that exactly one is true
+            if (newParms.empty()) {
+                exp = synFalse;
                 return true;
             }
             if (res)

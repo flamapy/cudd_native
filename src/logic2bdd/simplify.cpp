@@ -99,12 +99,8 @@ std::vector<synExp*> simplifyConstraints(std::vector<synExp*>& pendingConstraint
 #endif
                 if (e == synFalse) {
                     std::ostringstream ost;
-                    ost << "Expression simplified to false: " << before << std::endl;
-                    ost << "First  simplifies to " << eval(before->first())  << std::endl;
-                    ost << "Second simplifies to " << eval(before->second()) << std::endl;
-                    ost << "Third  simplifies to " << eval(before->third())  << std::endl;
-
-                     throw std::logic_error(ost.str());
+                    ost << "Expression simplified to false: " << before;
+                    throw L2BUnsatisfiable(ost.str());
                 }
                 before->destroy();
                 if (e->isLiteral()) {

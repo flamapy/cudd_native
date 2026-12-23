@@ -34,6 +34,23 @@ def test_xor_is_exactly_one_and_mux_at_most_one():
     _check(["a", "b", "c"], ["mux(a, b, c)"], lambda v: sum(v.values()) <= 1)
 
 
+@pytest.mark.parametrize("simplify", [True, False])
+@pytest.mark.parametrize("operator, allowed", [("xor", {1}), ("mux", {0, 1})])
+def test_groups_with_fixed_members(operator, allowed, simplify):
+    """Including the contradictions: they crashed (0.1.1), and a xor with no member was true."""
+    variables = ["a", "b", "c", "d"]
+    for size in (2, 3, 4):
+        group = variables[:size]
+        for fixed in itertools.product([None, False, True], repeat=size):
+            literals = {name: value for name, value in zip(group, fixed) if value is not None}
+            _check(variables,
+                   [f"{operator}({', '.join(group)})",
+                    *(name if value else f"(not {name})" for name, value in literals.items())],
+                   lambda v: sum(v[name] for name in group) in allowed
+                   and all(v[name] == value for name, value in literals.items()),
+                   simplify=simplify)
+
+
 def test_feature_model_group():
     variables = ["root", "a", "b", "c", "d"]
     expressions = ["root", "(a -> root)", "(b -> root)", "(c -> root)", "mux(a, b, c)",
@@ -52,6 +69,7 @@ def test_constant_results():
     assert parse(compile_bdd(["a", "b"], [])).count() == 4
     # Contradictions found while simplifying, while building, and with no simplification.
     for expressions, simplify in [(["a", "(not a)"], True), (["xor(a, b)", "(a and b)"], True),
+                                  (["a", "b", "(not (a and b))"], True),
                                   (["a", "(not a)"], False)]:
         bdd = parse(compile_bdd(["a", "b"], expressions, simplify=simplify))
         assert bdd.count() == 0
